@@ -34,6 +34,16 @@ class CheckAllTemplatesResponseController extends Controller
 
     private static $url_segment = 'admin/templateoverviewsmoketestresponse';
 
+    /**
+     * The user agent used for the test requests.
+     * Guzzle's default ("GuzzleHttp/7 ...") contains "http", which some sites treat as a bot
+     * (e.g. a web server rule that refuses crawlers on /admin, /checkout and /Security with a 429).
+     * Keep "bot", "crawl", "spider", "fetch", "scrape" and "http" out of this value.
+     *
+     * @var string
+     */
+    private static $user_agent = 'Mozilla/5.0 (compatible; TemplateOverview smoke test)';
+
     private static $use_w3_validation = false;
 
     private static $create_diff = false;
@@ -262,6 +272,9 @@ class CheckAllTemplatesResponseController extends Controller
             [
                 'base_uri' => Director::baseURL(),
                 'cookies' => true,
+                'headers' => [
+                    'User-Agent' => (string) Config::inst()->get(self::class, 'user_agent'),
+                ],
             ]
         );
     }
