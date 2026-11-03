@@ -215,14 +215,14 @@ class CheckAllTemplatesResponseController extends Controller
 
         $content = '';
         if (Director::isDev()) {
-            $content .= '<p><strong>TEST URL:</strong> ' . $testURL . '</p>';
+            $content .= '<p><strong>TEST URL:</strong> ' . htmlspecialchars((string) $testURL, ENT_QUOTES) . '</p>';
         }
-        $content .= '<p><strong>URL:</strong> ' . $url . '</p>';
+        $content .= '<p><strong>URL:</strong> ' . htmlspecialchars((string) $url, ENT_QUOTES) . '</p>';
         $content .= '<p><strong>Status:</strong> ' . $data['status'] . '</p>';
         $content .= '<p><strong>HTTP response:</strong> ' . $data['httpResponse'] . '</p>';
         $content .= '<p><strong>Content:</strong> ' . htmlspecialchars($data['content']) . '</p>';
         $content .= '<p><strong>Response time:</strong> ' . $data['responseTime'] . '</p>';
-        $content .= '<p><strong>Type:</strong> ' . $data['type'] . '</p>';
+        $content .= '<p><strong>Type:</strong> ' . htmlspecialchars((string) $data['type'], ENT_QUOTES) . '</p>';
 
         return $content . ('<p><strong>W3 Content:</strong> ' . $data['w3Content'] . '</p>');
     }
