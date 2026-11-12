@@ -12,6 +12,7 @@ use SilverStripe\Core\Injector\Injector;
 use SilverStripe\Security\IdentityStore;
 use SilverStripe\Security\Member;
 use SilverStripe\Security\Security;
+use Sunnysideup\Ecommerce\Model\Address\EcommerceCountry;
 use Sunnysideup\TemplateOverview\Api\Providers\ProvideTestUser;
 use Symfony\Component\HttpFoundation\IpUtils;
 
@@ -32,22 +33,25 @@ class LoginAndRedirect extends Controller
 
     public function login($request): HTTPResponse|null
     {
-        $url = $request->getVar('BackURL');
-        $hash = $request->getVar('hash');
-        $testvalue = ProvideTestUser::get_user_name_from_cache();
-        if ($testvalue && $testvalue === $hash) {
+        $url = (string) $request->getVar('BackURL');
+        $hash = (string) $request->getVar('hash');
+        $testvalue = (string) ProvideTestUser::get_user_name_from_cache();
+        // only redirect to this site
+        if ($url === '' || ! Director::is_site_url($url)) {
+            throw new RuntimeException('Invalid BackURL.');
+        }
+
+        if ($testvalue !== '' && $hash !== '' && hash_equals($testvalue, $hash)) {
             $member = Member::get()->filter(['Email:StartsWith' => $testvalue . '@'])->first();
             if ($member) {
                 Security::setCurrentUser($member);
                 Injector::inst()->get(IdentityStore::class)->logIn($member, true);
                 return $this->redirect($url);
             } else {
-                throw new RuntimeException('Could not find user with email ' . $testvalue . '@. Please try again.');
-                return null;
+                throw new RuntimeException('Could not find the test user. Please try again.');
             }
         } else {
-            throw new RuntimeException('Could not log you in while trying to access ' . $hash . ' should be the same as ' . $testvalue . '. Please try again.');
-            return null;
+            throw new RuntimeException('Could not log you in while trying to access the requested page. Please try again.');
         }
     }
 
@@ -56,10 +60,12 @@ class LoginAndRedirect extends Controller
         if (Director::isDev() && Environment::getEnv('SS_ALLOW_SMOKE_TEST')) {
             $allowedIPs = Config::inst()->get(self::class, 'allowed_ips');
             $test = false;
+            // the real visitor address (not the one of a proxy / CDN)
+            $ip = class_exists(EcommerceCountry::class) ? EcommerceCountry::get_ip() : (string) $this->request->getIP();
             if (class_exists(IpUtils::class)) {
-                $test = IpUtils::checkIP($this->request->getIP(), $allowedIPs);
+                $test = IpUtils::checkIP($ip, $allowedIPs);
             } else {
-                $test = in_array($this->request->getIP(), $allowedIPs, true);
+                $test = in_array($ip, $allowedIPs, true);
             }
 
             if ($test) {
@@ -68,7 +74,7 @@ class LoginAndRedirect extends Controller
 
             throw new RuntimeException(
                 'Please include your ip address in LoginAndRedirect.allowed_ips: ' .
-                    $this->request->getIP() . '.
+                    $ip . '.
                     Currently set are: ' . implode(', ', $allowedIPs)
             );
 

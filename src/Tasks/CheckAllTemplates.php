@@ -34,7 +34,7 @@ class CheckAllTemplates extends BuildTask
             parent::getOptions(),
             [
                 new InputOption('limit', 'l', InputOption::VALUE_OPTIONAL, 'Limit number of examples'),
-                new InputOption('nofrontend', 'f', InputOption::VALUE_NONE, 'Exclude frontend links'),
+                new InputOption('nofrontend', null, InputOption::VALUE_NONE, 'Exclude frontend links'),
                 new InputOption('nobackend', 'b', InputOption::VALUE_NONE, 'Exclude backend links'),
                 new InputOption('htmllist', 't', InputOption::VALUE_NONE, 'Render HTML list output'),
                 new InputOption('sitemaperrors', 's', InputOption::VALUE_NONE, 'Show sitemap errors'),
