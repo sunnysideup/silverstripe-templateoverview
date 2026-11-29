@@ -38,6 +38,7 @@ abstract class AllLinksProviderBase
      */
     private static array $exclude_list = [
         'admin/user-forms',
+        'SilverStripe-Reports-ExternalLinks-Reports-BrokenExternalLinksReport',
     ];
 
     /**
@@ -54,6 +55,7 @@ abstract class AllLinksProviderBase
         'Security/logout',
         'Security/lostpassword',
         'Security/lostpassword/passwordsent',
+        'web-app-manifest',
     ];
 
     /**
