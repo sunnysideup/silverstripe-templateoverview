@@ -2,6 +2,7 @@
 
 namespace Sunnysideup\TemplateOverview\Tasks;
 
+use SilverStripe\UserForms\Model\Submission\SubmittedFileField;
 use Exception;
 use Override;
 use SilverStripe\Assets\File;
@@ -60,12 +61,12 @@ class SaveAllData extends BuildTask
     /**
      * Absolute ceiling per class - config cannot raise it.
      */
-    private const HARD_MAX_PER_CLASS = 5;
+    private const int HARD_MAX_PER_CLASS = 5;
 
     /**
      * Error messages are cut to this length on screen (the log has them in full).
      */
-    private const MAX_MESSAGE_LENGTH = 300;
+    private const int MAX_MESSAGE_LENGTH = 300;
 
     protected string $title = 'Write / create / delete a few records of every dataobject - use with extreme caution.';
 
@@ -87,7 +88,7 @@ class SaveAllData extends BuildTask
         EditableFormField::class,
         LoginAttempt::class,
         FileLink::class,
-        'SilverStripe\\UserForms\\Model\\Submission\\SubmittedFileField',
+        SubmittedFileField::class,
     ];
 
     /**
@@ -195,7 +196,7 @@ class SaveAllData extends BuildTask
 
         $total            = count($classes);
         $positionWidth    = strlen((string) $total);
-        $this->classWidth = min(70, max(array_map('strlen', $classes ?: ['Class'])));
+        $this->classWidth = min(70, max(array_map(strlen(...), $classes ?: ['Class'])));
 
         $this->writeIntro($limit, $total);
         $this->writeTableHeader($positionWidth * 2 + 1);
@@ -246,7 +247,7 @@ class SaveAllData extends BuildTask
                 return 'dont_save';
             }
         }
-        if (! empty($doSave)) {
+        if ($doSave !== []) {
             foreach ($doSave as $doSaveClass) {
                 if (is_a($class, $doSaveClass, true)) {
                     return null;
@@ -367,8 +368,8 @@ class SaveAllData extends BuildTask
         $this->stepBegin($label);
         try {
             $result = $callback();
-        } catch (Throwable $e) {
-            $this->recordError($label, $e);
+        } catch (Throwable $throwable) {
+            $this->recordError($label, $throwable);
             $this->stepEnd(false);
             return [false, null];
         }
@@ -432,13 +433,13 @@ class SaveAllData extends BuildTask
 
         $cause    = null;
         $previous = $e->getPrevious();
-        if ($previous !== null) {
-            $cause = get_class($previous) . ': ' . $previous->getMessage()
+        if ($previous instanceof Throwable) {
+            $cause = $previous::class . ': ' . $previous->getMessage()
                 . ' @ ' . $this->relativePaths($previous->getFile()) . ':' . $previous->getLine();
         }
 
         return [
-            'type'    => get_class($e),
+            'type'    => $e::class,
             'message' => $e->getMessage(),
             'at'      => $at,
             'via'     => $via !== $at ? $via : null,
@@ -618,7 +619,7 @@ class SaveAllData extends BuildTask
 
     private function endClassRow(?array $counts, float $timeTaken): void
     {
-        $ok = empty($this->classErrors);
+        $ok = $this->classErrors === [];
         $this->timeTaken[$this->currentClass] = $timeTaken;
         foreach ($this->totals as $key => $value) {
             $this->totals[$key] = $value + (int) ($counts[$key] ?? 0);
@@ -698,7 +699,7 @@ class SaveAllData extends BuildTask
 
     private function writeIntro(int $limit, int $total): void
     {
-        $skipped = array_sum(array_map('count', $this->skipped));
+        $skipped = array_sum(array_map(count(...), $this->skipped));
         $facts   = sprintf('%d record(s) per class · %d classes · %d skipped', $limit, $total, $skipped);
 
         if ($this->isCli()) {
@@ -842,7 +843,7 @@ class SaveAllData extends BuildTask
             foreach ($rows as $label => $value) {
                 echo sprintf(' %-8s %s', $label, $value) . PHP_EOL;
             }
-            if ($errorLines) {
+            if ($errorLines !== []) {
                 echo PHP_EOL . ' ' . $this->ansi('Classes with errors', '1;31') . PHP_EOL;
                 foreach ($errorLines as [$class, $line]) {
                     echo '  ' . $this->ansi('✗', '1;31') . ' ' . $class . PHP_EOL . '      ' . $line . PHP_EOL;
@@ -867,7 +868,7 @@ class SaveAllData extends BuildTask
             }
             echo '</ul></details></dd>';
         }
-        if ($errorLines) {
+        if ($errorLines !== []) {
             echo '<dt class="bad">Errors</dt><dd><ul>';
             foreach ($errorLines as [$class, $line]) {
                 echo '<li class="bad"><code>' . htmlspecialchars($class) . '</code><br />' . htmlspecialchars($line) . '</li>';

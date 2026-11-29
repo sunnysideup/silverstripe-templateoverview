@@ -2,6 +2,7 @@
 
 namespace Sunnysideup\TemplateOverview\Api\Providers;
 
+use RuntimeException;
 use Psr\SimpleCache\CacheInterface;
 use SilverStripe\Core\Config\Config;
 use SilverStripe\Core\Config\Configurable;
@@ -126,13 +127,13 @@ class ProvideTestUser implements Flushable
             // clear any lockout, then re-check once.
             $this->resetCredentials();
             if (! $this->canLogIn()) {
-                throw new \RuntimeException('Could not authenticate temporary admin user.');
+                throw new RuntimeException('Could not authenticate temporary admin user.');
             }
         }
 
         $service->findOrCreateAdmin($this->member->Email, $this->member->FirstName);
         if (! Permission::checkMember($this->member, 'ADMIN')) {
-            throw new \RuntimeException('No admin group exists');
+            throw new RuntimeException('No admin group exists');
         }
 
         return $this->member;
@@ -168,12 +169,12 @@ class ProvideTestUser implements Flushable
 
         try {
             $member->write();
-        } catch (ValidationException $e) {
+        } catch (ValidationException $validationException) {
             // Lost a concurrent create race (page + ajax=1 firing together) —
             // adopt the row the other request just committed.
             $existing = Member::get()->filter(['Email' => $email])->first();
             if (! $existing) {
-                throw $e;
+                throw $validationException;
             }
             $member = $existing;
         }

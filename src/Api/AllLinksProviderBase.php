@@ -30,6 +30,7 @@ abstract class AllLinksProviderBase
     private array $listOfAllSiteTreeClassesCache = [];
 
     private array $errorsInGoogleSitemap = [];
+
     /**
      * url snippets that if found in links should exclude the link altogether.
      * e.g. 'admin/registry'.
@@ -152,6 +153,7 @@ abstract class AllLinksProviderBase
                 $obj->getTitle . ' (' . $obj->i18n_singular_name() . ') is not listed in the google sitemap...' . $link;
         }
     }
+
     /**
       * Pushes an array of items to an array.
       *
@@ -173,10 +175,11 @@ abstract class AllLinksProviderBase
                 if (strpos($pushItem, '.') > (strlen($pushItem) - 6)) {
                     $pushItem = rtrim($pushItem, '/');
                 }
-
                 if (str_starts_with($pushItem, 'http') || str_starts_with($pushItem, '//')) {
                     continue;
-                } elseif ('' !== $pushItem) {
+                }
+
+                if ('' !== $pushItem) {
                     if (! empty($excludeList)) {
                         foreach ($excludeList as $excludeItem) {
                             if (false !== stripos($pushItem, (string) $excludeItem)) {
@@ -184,7 +187,6 @@ abstract class AllLinksProviderBase
                             }
                         }
                     }
-
                     if (! in_array($pushItem, $array, true)) {
                         $array[] = $pushItem;
                     }
