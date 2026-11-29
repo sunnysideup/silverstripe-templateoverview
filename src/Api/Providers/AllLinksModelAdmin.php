@@ -5,8 +5,10 @@ namespace Sunnysideup\TemplateOverview\Api\Providers;
 use SilverStripe\Admin\CMSMenu;
 use SilverStripe\Admin\ModelAdmin;
 use SilverStripe\Control\Controller;
+use ReflectionProperty;
 use SilverStripe\Core\Injector\Injector;
 use SilverStripe\ORM\DataObject;
+use Throwable;
 use SilverStripe\VersionedAdmin\ArchiveAdmin;
 use Sunnysideup\TemplateOverview\Api\AllLinksProviderBase;
 
@@ -69,10 +71,7 @@ class AllLinksModelAdmin extends AllLinksProviderBase
         $links = [];
         $sanitizedModel = AllLinksProviderBase::sanitise_class_name($model);
         $modelLink = Controller::join_links($modelAdminLink, $sanitizedModel);
-        $items = $model::get()
-            ->shuffle()
-            ->limit($this->getNumberOfExamples())
-        ;
+        $items = $this->getExampleItems($model, $modelAdmin);
         foreach ($items as $item) {
             $singleton = $item ?: Injector::inst()->get($model);
             $exceptionMethod = '';
@@ -104,6 +103,32 @@ class AllLinksModelAdmin extends AllLinksProviderBase
         }
 
         return $links;
+    }
+
+    /**
+     * Only use records that the ModelAdmin actually lists for the model
+     * (e.g. it may filter the list or only show records of the exact class),
+     * as an edit link to any other record is a 404.
+     */
+    protected function getExampleItems(string $model, string $modelAdmin): iterable
+    {
+        try {
+            $admin = Injector::inst()->create($modelAdmin);
+            foreach (['modelClass', 'modelTab'] as $property) {
+                $reflection = new ReflectionProperty(ModelAdmin::class, $property);
+                $reflection->setValue($admin, $model);
+            }
+
+            $list = $admin->getList();
+        } catch (Throwable) {
+            $list = $model::get();
+        }
+
+        if (method_exists($list, 'shuffle')) {
+            $list = $list->shuffle();
+        }
+
+        return $list->limit($this->getNumberOfExamples());
     }
 
     protected function runReplacements(array $links): array

@@ -143,6 +143,15 @@ class CheckAllTemplatesFromCli extends BuildTask
             }
         }
 
+        $notCovered = $obj->getElementalClassesNotCovered();
+        if (count($notCovered) > 0) {
+            $output->writeln('Element types in use that are not on any published page (so not tested on a page):');
+            foreach ($notCovered as $elementClass) {
+                $output->writeln('- ' . $elementClass);
+            }
+            $output->writeln('');
+        }
+
         $output->writeln("You may also want to check the following controller method for errors (not automatically checked by this task):");
         foreach ($allLinks['otherLinks'] as $data) {
             $link = $data['Link'] ?? 'error';

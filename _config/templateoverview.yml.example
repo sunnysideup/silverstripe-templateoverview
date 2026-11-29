@@ -4,3 +4,18 @@ Name: templateoverview_app
 Sunnysideup\TemplateOverview\Control\LoginAndRedirect:
   allowed_ips:
     - 192.168.247.5
+---
+Name: templateoverview_links_app
+---
+# How many pages / records do we test for every page type, element type, etc...?
+Sunnysideup\TemplateOverview\Api\AllLinksProviderBase:
+  number_of_examples: 1
+
+# Page types (and their subclasses) that are never used as examples
+Sunnysideup\TemplateOverview\Api\Providers\AllLinksPages:
+  classes_to_exclude_on_front_end:
+    - SilverStripe\ErrorPage\ErrorPage
+
+# Elemental: how many elements of one type we look at to find a page that can be used.
+Sunnysideup\TemplateOverview\Api\Providers\AllLinksElemental:
+  candidates_per_element_class: 25

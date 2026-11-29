@@ -10,6 +10,38 @@ task as this will provide you with a very useful
 implementation of the poorman's template checker.
 
 
+Which links does the smoketest use?
+----------------------------------------------
+
+For every page type, record type, ModelAdmin model, etc... a few
+random examples are picked (see `AllLinksProviderBase.number_of_examples`).
+To avoid links that are a 404 for a reason other than a real problem:
+
+ - front-end pages are only used if they are published AND all their parents are published.
+ - redirector pages, virtual pages (and error pages on the front-end) are not used as examples
+   (see `AllLinksPages.classes_to_exclude` and `AllLinksPages.classes_to_exclude_on_front_end`).
+ - models that are managed by a ModelAdmin are linked to through that ModelAdmin only,
+   and only records that the ModelAdmin actually lists are used (e.g. the blocks admin
+   only lists records of the exact class, the search engine admin only lists records that are not completed).
+ - previews of unpublished records are not used.
+
+Elemental
+----------------------------------------------
+
+If Elemental is installed, the smoketest also makes sure that every type of
+element that is in use is tested (see `AllLinksElemental`).
+For each element type, we find elements of that type, work out which published page they are on
+(also if they are nested inside other elements, e.g. an accordion) and add that page to the list.
+A page that is already in the list counts for all element types that are on it,
+so the list of pages is kept as short as possible. Rare element types are looked at first.
+In the CMS, we also test the page edit link and the edit link of one element for each element type.
+
+The number of pages per element type is the same as the number of examples
+(`AllLinksProviderBase.number_of_examples`, or the `limit` option of the task).
+
+Element types that are in use, but are not on any published page (e.g. orphaned elements)
+can not be tested on a page. They are listed at the end of the `smoketest-cli` task.
+
 Other useful links
 ----------------------------------------------
  - /admin/templates - list of all page types with examples

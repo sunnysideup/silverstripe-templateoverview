@@ -7,6 +7,7 @@ use SilverStripe\Core\Injector\Injector;
 use Sunnysideup\TemplateOverview\Api\Providers\AllLinksArchiveAdmin;
 use Sunnysideup\TemplateOverview\Api\Providers\AllLinksControllerInfo;
 use Sunnysideup\TemplateOverview\Api\Providers\AllLinksDataObjects;
+use Sunnysideup\TemplateOverview\Api\Providers\AllLinksElemental;
 use Sunnysideup\TemplateOverview\Api\Providers\AllLinksModelAdmin;
 use Sunnysideup\TemplateOverview\Api\Providers\AllLinksPages;
 use Sunnysideup\TemplateOverview\Api\Providers\AllLinksReports;
@@ -32,6 +33,16 @@ class AllLinks extends AllLinksProviderBase
      * @var array
      */
     protected $dataObjectsOnFrontEnd = [];
+
+    /**
+     * @var array
+     */
+    protected $elementalPagesOnFrontEnd = [];
+
+    /**
+     * @var array
+     */
+    protected $elementalPagesInCMS = [];
 
     /**
      * @var array
@@ -114,8 +125,11 @@ class AllLinks extends AllLinksProviderBase
             $this->pagesOnFrontEnd = $this->ListOfPagesLinks();
             $this->dataObjectsOnFrontEnd = $this->ListOfDataObjectsLinks(false);
 
+            $this->elementalPagesOnFrontEnd = $this->ListOfElementalLinks(false);
+
             $this->allNonCMSLinks = $this->addToArrayOfLinks($this->allNonCMSLinks, $this->pagesOnFrontEnd);
             $this->allNonCMSLinks = $this->addToArrayOfLinks($this->allNonCMSLinks, $this->dataObjectsOnFrontEnd);
+            $this->allNonCMSLinks = $this->addToArrayOfLinks($this->allNonCMSLinks, $this->elementalPagesOnFrontEnd);
         }
 
         sort($this->allNonCMSLinks);
@@ -124,6 +138,7 @@ class AllLinks extends AllLinksProviderBase
             $this->templateoverviewtestsLinks = $this->ListOfAllTemplateoverviewtestsLinks();
             $this->pagesInCMS = $this->ListOfPagesLinks(true);
             $this->dataObjectsInCMS = $this->ListOfDataObjectsLinks(true);
+            $this->elementalPagesInCMS = $this->ListOfElementalLinks(true);
             $this->modelAdmins = $this->ListOfAllModelAdmins();
             $this->archiveCMSLinks = $this->ListOfAllArchiveCMSLinks();
             $this->leftAndMainLnks = $this->ListOfAllLeftAndMains();
@@ -132,6 +147,7 @@ class AllLinks extends AllLinksProviderBase
             $this->allNonCMSLinks = $this->addToArrayOfLinks($this->allNonCMSLinks, $this->templateoverviewtestsLinks);
             $this->allCMSLinks = $this->addToArrayOfLinks($this->allCMSLinks, $this->pagesInCMS);
             $this->allCMSLinks = $this->addToArrayOfLinks($this->allCMSLinks, $this->dataObjectsInCMS);
+            $this->allCMSLinks = $this->addToArrayOfLinks($this->allCMSLinks, $this->elementalPagesInCMS);
             $this->allCMSLinks = $this->addToArrayOfLinks($this->allCMSLinks, $this->modelAdmins);
             $this->allCMSLinks = $this->addToArrayOfLinks($this->allCMSLinks, $this->archiveCMSLinks);
             $this->allCMSLinks = $this->addToArrayOfLinks($this->allCMSLinks, $this->leftAndMainLnks);
@@ -208,6 +224,41 @@ class AllLinks extends AllLinksProviderBase
         $obj->setNumberOfExamples($this->getNumberOfExamples());
 
         return $obj->getAllLinksInner($inCMS);
+    }
+
+    /**
+     * A small collection of pages (front-end) or edit links for those pages and
+     * their elements (CMS) that between them use all the element types that are in use.
+     * Empty if Elemental is not installed.
+     */
+    public function ListOfElementalLinks(bool $inCMS): array
+    {
+        if (! AllLinksElemental::is_available()) {
+            return [];
+        }
+
+        $obj = Injector::inst()->get(AllLinksElemental::class);
+        $obj->setNumberOfExamples($this->getNumberOfExamples());
+
+        return $obj->getAllLinksInner($inCMS);
+    }
+
+    /**
+     * Element types that are in use, but are not on a published page,
+     * so we have no page to test them on.
+     *
+     * @return string[]
+     */
+    public function getElementalClassesNotCovered(): array
+    {
+        if (! AllLinksElemental::is_available()) {
+            return [];
+        }
+
+        $obj = Injector::inst()->get(AllLinksElemental::class);
+        $obj->setNumberOfExamples($this->getNumberOfExamples());
+
+        return $obj->getElementClassesNotCovered();
     }
 
     /**

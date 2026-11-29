@@ -7,13 +7,19 @@ namespace Sunnysideup\TemplateOverview\Api;
 use Wilr\GoogleSitemaps\GoogleSitemap;
 use Wilr\GoogleSitemaps\Extensions\GoogleSitemapExtension;
 use ReflectionClass;
+use SilverStripe\Admin\CMSMenu;
+use SilverStripe\Admin\ModelAdmin;
 use SilverStripe\Control\Director;
 use SilverStripe\Core\Config\Configurable;
 use SilverStripe\Core\Extensible;
 use SilverStripe\Core\Injector\Injectable;
 use SilverStripe\Core\Injector\Injector;
 use SilverStripe\ORM\DataObject;
+use SilverStripe\CMS\Model\SiteTree;
 use SilverStripe\ORM\DB;
+use SilverStripe\Versioned\Versioned;
+use SilverStripe\VersionedAdmin\ArchiveAdmin;
+use Throwable;
 
 abstract class AllLinksProviderBase
 {
@@ -30,6 +36,8 @@ abstract class AllLinksProviderBase
     private array $listOfAllSiteTreeClassesCache = [];
 
     private array $errorsInGoogleSitemap = [];
+
+    private ?array $modelAdminManagedClassesCache = null;
 
     /**
      * url snippets that if found in links should exclude the link altogether.
@@ -109,6 +117,70 @@ abstract class AllLinksProviderBase
         }
 
         return $this->listOfAllSiteTreeClassesCache;
+    }
+
+    /**
+     * Is the class managed by a ModelAdmin (excluding the ArchiveAdmin)?
+     * If so, the records are better tested through the ModelAdmin links, because
+     * the ModelAdmin knows what records it actually shows
+     * (e.g. it may filter the list) and how to link to them.
+     */
+    protected function isManagedByModelAdmin(string $class): bool
+    {
+        if (null === $this->modelAdminManagedClassesCache) {
+            $this->modelAdminManagedClassesCache = [];
+            foreach (CMSMenu::get_cms_classes(ModelAdmin::class) as $modelAdminClass) {
+                if (is_a($modelAdminClass, ArchiveAdmin::class, true)) {
+                    continue;
+                }
+
+                try {
+                    $managedModels = Injector::inst()->get($modelAdminClass)->getManagedModels();
+                } catch (Throwable) {
+                    continue;
+                }
+
+                foreach ($managedModels as $key => $model) {
+                    $managedClass = is_array($model) ? ($model['dataClass'] ?? $key) : $model;
+                    if (is_string($managedClass) && is_subclass_of($managedClass, DataObject::class)) {
+                        $this->modelAdminManagedClassesCache[$managedClass] = $managedClass;
+                    }
+                }
+            }
+        }
+
+        foreach ($this->modelAdminManagedClassesCache as $managedClass) {
+            if (is_a($class, $managedClass, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A page is only available on the front-end if all of its ancestors exist
+     * (and, for the live stage, are published). If not, the page is a 404.
+     */
+    protected function hasCompleteAncestry(SiteTree $page, string $stage = Versioned::LIVE): bool
+    {
+        $seen = [];
+        $parentID = (int) $page->ParentID;
+        while ($parentID > 0) {
+            if (isset($seen[$parentID])) {
+                return false;
+            }
+
+            $seen[$parentID] = true;
+            $parent = Versioned::get_by_stage(SiteTree::class, $stage)->byID($parentID);
+            if (! $parent) {
+                return false;
+            }
+
+            $parentID = (int) $parent->ParentID;
+        }
+
+        return true;
     }
 
     protected function isValidClass($class)
