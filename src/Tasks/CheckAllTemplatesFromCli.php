@@ -2,6 +2,10 @@
 
 namespace Sunnysideup\TemplateOverview\Tasks;
 
+use Throwable;
+use SilverStripe\SessionManager\Models\LoginSession;
+use SilverStripe\ErrorPage\ErrorPage;
+use Exception;
 use SilverStripe\Control\Director;
 use SilverStripe\Control\HTTPResponse_Exception;
 use SilverStripe\Control\Session;
@@ -67,7 +71,7 @@ class CheckAllTemplatesFromCli extends BuildTask
 
         // We need an admin member so that CMS/admin URLs can be tested.
         $this->adminMember = $this->getAdminMember();
-        if ($this->adminMember === null) {
+        if (!$this->adminMember instanceof Member) {
             $output->writeln('[FAIL] Could not find an admin member. Ensure at least one ADMIN-permission member exists.');
             return Command::FAILURE;
         }
@@ -153,7 +157,7 @@ class CheckAllTemplatesFromCli extends BuildTask
         if ($loginSession !== null) {
             try {
                 $loginSession->delete();
-            } catch (\Throwable $e) {
+            } catch (Throwable) {
                 // Non-fatal – the record can be cleaned up manually if needed.
             }
         }
@@ -299,7 +303,7 @@ class CheckAllTemplatesFromCli extends BuildTask
                 $httpCode  = $response->getStatusCode();
             } catch (HTTPResponse_Exception $e) {
                 $httpCode = $e->getResponse()->getStatusCode();
-            } catch (\Throwable $e) {
+            } catch (Throwable) {
                 // Treat any uncaught PHP error/exception as a 500.
                 $httpCode = 500;
             } finally {
@@ -363,7 +367,7 @@ class CheckAllTemplatesFromCli extends BuildTask
      */
     protected function createLoginSession(): ?object
     {
-        $class = 'SilverStripe\\SessionManager\\Models\\LoginSession';
+        $class = LoginSession::class;
         if (!class_exists($class)) {
             return null;
         }
@@ -380,7 +384,7 @@ class CheckAllTemplatesFromCli extends BuildTask
             $loginSession->write();
             Security::setCurrentUser(null);
             return $loginSession;
-        } catch (\Throwable $e) {
+        } catch (Throwable) {
             Security::setCurrentUser(null);
             return null;
         }
@@ -397,7 +401,7 @@ class CheckAllTemplatesFromCli extends BuildTask
         $urls = [];
 
         try {
-            $errorPageClass = 'SilverStripe\\ErrorPage\\ErrorPage';
+            $errorPageClass = ErrorPage::class;
             if (!class_exists($errorPageClass)) {
                 return $urls;
             }
@@ -409,7 +413,7 @@ class CheckAllTemplatesFromCli extends BuildTask
                     $urls[] = rtrim(Director::absoluteBaseURL(), '/') . '/' . ltrim($link, '/');
                 }
             }
-        } catch (\Exception $e) {
+        } catch (Exception) {
             // DB not ready or ErrorPage table missing – silently continue.
         }
 
@@ -424,7 +428,7 @@ class CheckAllTemplatesFromCli extends BuildTask
         try {
             $members = Permission::get_members_by_permission('ADMIN');
             return $members->first() ?: null;
-        } catch (\Exception $e) {
+        } catch (Exception) {
             return null;
         }
     }

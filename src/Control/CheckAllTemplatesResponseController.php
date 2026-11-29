@@ -303,7 +303,7 @@ class CheckAllTemplatesResponseController extends Controller
                     $testContent = str_replace(rtrim(Director::absoluteBaseURL(), '/'), rtrim((string) $comparisonBaseURL, '/'), $this->rawResponse);
                     $rawResponseOtherSite = @file_get_contents($otherURL);
                     if (class_exists(Differ::class)) {
-                        $diff = (new Differ())->diff(
+                        $diff = new Differ()->diff(
                             $testContent,
                             $rawResponseOtherSite
                         );

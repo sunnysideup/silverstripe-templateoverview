@@ -8,7 +8,6 @@ use SilverStripe\Control\Controller;
 use SilverStripe\Core\Injector\Injector;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\VersionedAdmin\ArchiveAdmin;
-use Sunnysideup\TemplateOverview\Api\AllLinks;
 use Sunnysideup\TemplateOverview\Api\AllLinksProviderBase;
 
 class AllLinksModelAdmin extends AllLinksProviderBase

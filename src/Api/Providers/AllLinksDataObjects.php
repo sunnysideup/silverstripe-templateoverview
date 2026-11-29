@@ -63,7 +63,7 @@ class AllLinksDataObjects extends AllLinksProviderBase
                         }
                     } elseif ($obj->hasMethod('IsPublished') && ! $obj->IsPublished()) {
                         continue;
-                    } elseif ($obj->hasMethod('Link') && ! (property_exists($obj, 'LinkID') && null !== $obj->LinkID)) {
+                    } elseif ($obj->hasMethod('Link') && (!property_exists($obj, 'LinkID') || null === $obj->LinkID)) {
                         $return[] = $obj->Link();
                         $this->checkForErrorsInGoogleSitemap($obj, $obj->Link());
                     } elseif ($obj->hasMethod('AbsoluteLink')) {

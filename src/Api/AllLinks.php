@@ -3,7 +3,6 @@
 namespace Sunnysideup\TemplateOverview\Api;
 
 use SilverStripe\Admin\CMSMenu;
-use SilverStripe\Control\Director;
 use SilverStripe\Core\Injector\Injector;
 use Sunnysideup\TemplateOverview\Api\Providers\AllLinksArchiveAdmin;
 use Sunnysideup\TemplateOverview\Api\Providers\AllLinksControllerInfo;

@@ -47,12 +47,10 @@ class LoginAndRedirect extends Controller
                 Security::setCurrentUser($member);
                 Injector::inst()->get(IdentityStore::class)->logIn($member, true);
                 return $this->redirect($url);
-            } else {
-                throw new RuntimeException('Could not find the test user. Please try again.');
             }
-        } else {
-            throw new RuntimeException('Could not log you in while trying to access the requested page. Please try again.');
+            throw new RuntimeException('Could not find the test user. Please try again.');
         }
+        throw new RuntimeException('Could not log you in while trying to access the requested page. Please try again.');
     }
 
     public function isDev()
