@@ -3,16 +3,16 @@
 namespace Sunnysideup\TemplateOverview\Tasks;
 
 use Override;
-use SilverStripe\Model\List\ArrayList;
-use SilverStripe\Model\ArrayData;
-use SilverStripe\Model\ModelData;
 use SilverStripe\Control\Director;
 use SilverStripe\Core\Environment;
 use SilverStripe\Core\Injector\Injector;
 use SilverStripe\Dev\BuildTask;
+use SilverStripe\Model\ArrayData;
+use SilverStripe\Model\List\ArrayList;
+use SilverStripe\Model\ModelData;
 use SilverStripe\PolyExecution\PolyOutput;
 use SilverStripe\Security\Permission;
-use SilverStripe\View\Requirements;
+use SilverStripe\Core\Manifest\ModuleResourceLoader;
 use SilverStripe\View\SSViewer;
 use Sunnysideup\TemplateOverview\Api\AllLinks;
 use Symfony\Component\Console\Command\Command;
@@ -46,9 +46,15 @@ class CheckAllTemplates extends BuildTask
     {
         ini_set('max_execution_time', 3000);
 
-        if (!Permission::check('ADMIN')) {
-            $output->writeln('Please log in as an administrator first.');
+        if (!Permission::check('ADMIN') && ! Director::is_cli()) {
+            $output->writeForHtml('Please <a href="/Security/login?BackURL=' . urlencode(Director::absoluteBaseURL() . '/dev/tasks/smoketest') . '">log in as an administrator first.</a>', true);
+            $output->writeForAnsi('Please log in as an administrator first.', true);
             return Command::FAILURE;
+        }
+
+        if (Director::is_cli() && !$input->getOption('htmllist') && !$input->getOption('sitemaperrors')) {
+            // The HTML page relies on JavaScript in a browser, so it does nothing on the command line.
+            return Injector::inst()->get(CheckAllTemplatesFromCli::class)->run($input, $output);
         }
 
         $obj = Injector::inst()->get(AllLinks::class);
@@ -112,9 +118,9 @@ class CheckAllTemplates extends BuildTask
             $otherLinks .= '<li><a href="' . $linkArray['Link'] . '">' . $linkArray['Link'] . '</a></li>';
         }
 
-        Requirements::javascript('sunnysideup/templateoverview:client/javascript/checkalltemplates.js');
-        Requirements::themedCSS('client/css/checkalltemplates');
-
+        // Resolved directly instead of via the Requirements API: backends such as
+        // webpack_requirements_backend remove files from Requirements without outputting them.
+        $loader = ModuleResourceLoader::singleton();
         $template = SSViewer::create('CheckAllTemplates');
 
         $output->writeForHtml(
@@ -124,6 +130,8 @@ class CheckAllTemplates extends BuildTask
                     'Title' => $this->title,
                     'Links' => $links,
                     'OtherLinks' => $otherLinks,
+                    'CSSURL' => $loader->resolveURL('sunnysideup/templateoverview:client/css/checkalltemplates.css'),
+                    'JSURL' => $loader->resolveURL('sunnysideup/templateoverview:client/javascript/checkalltemplates.js'),
                     'AbsoluteBaseURLMinusSlash' => $this->baseURL(),
                     'HasEnvironmentVariable' => ((bool) Environment::getEnv('SS_ALLOW_SMOKE_TEST')),
                 ]

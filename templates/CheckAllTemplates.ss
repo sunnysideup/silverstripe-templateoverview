@@ -9,6 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     $MetaTags(false)
+    <link rel="stylesheet" type="text/css" href="$CSSURL">
 </head>
 <body>
     <aside>
@@ -88,5 +89,6 @@ Sunnysideup\\TemplateOverview\\Api\\AllLinks:
         $OtherLinks.RAW
     </ul>
     <% end_if %>
+    <script src="$JSURL"></script>
 </body>
 </html>
