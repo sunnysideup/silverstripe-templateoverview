@@ -13,6 +13,7 @@ use SilverStripe\Core\Environment;
 use SilverStripe\Core\Injector\Injector;
 use SilverStripe\Dev\BuildTask;
 use SilverStripe\PolyExecution\PolyOutput;
+use SilverStripe\ORM\FieldType\DBDatetime;
 use SilverStripe\Security\Member;
 use SilverStripe\Security\Permission;
 use SilverStripe\Security\Security;
@@ -389,6 +390,8 @@ class CheckAllTemplatesFromCli extends BuildTask
                 'MemberID'  => $this->adminMember->ID,
                 'IPAddress' => '127.0.0.1',
                 'UserAgent' => 'SilverStripe smoketest-cli',
+                // LoginSessionMiddleware passes this to strtotime(); null triggers a deprecation.
+                'LastAccessed' => DBDatetime::now()->Rfc2822(),
             ]);
             $loginSession->write();
             Security::setCurrentUser(null);
