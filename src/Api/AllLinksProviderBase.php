@@ -148,14 +148,7 @@ abstract class AllLinksProviderBase
                 }
             }
         }
-
-        foreach ($this->modelAdminManagedClassesCache as $managedClass) {
-            if (is_a($class, $managedClass, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->modelAdminManagedClassesCache, fn($managedClass) => is_a($class, $managedClass, true));
     }
 
     /**
@@ -173,7 +166,7 @@ abstract class AllLinksProviderBase
 
             $seen[$parentID] = true;
             $parent = Versioned::get_by_stage(SiteTree::class, $stage)->byID($parentID);
-            if (! $parent) {
+            if (!$parent instanceof SiteTree) {
                 return false;
             }
 
