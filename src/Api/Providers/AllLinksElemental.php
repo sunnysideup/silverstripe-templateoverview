@@ -81,15 +81,13 @@ class AllLinksElemental extends AllLinksProviderBase
 
     protected function getResults(string $stage): array
     {
-        if (! isset($this->resultsPerStage[$stage])) {
-            $this->resultsPerStage[$stage] = Versioned::withVersionedMode(
-                function () use ($stage): array {
-                    Versioned::set_stage($stage);
+        $this->resultsPerStage[$stage] ??= Versioned::withVersionedMode(
+            function () use ($stage): array {
+                Versioned::set_stage($stage);
 
-                    return $this->findPages($stage);
-                }
-            );
-        }
+                return $this->findPages($stage);
+            }
+        );
 
         return $this->resultsPerStage[$stage];
     }
@@ -234,9 +232,7 @@ class AllLinksElemental extends AllLinksProviderBase
             }
 
             foreach ($area->Elements() as $element) {
-                if (! isset($found[$element->ClassName])) {
-                    $found[$element->ClassName] = $element;
-                }
+                $found[$element->ClassName] ??= $element;
 
                 $this->collectElements($element, $found, $depth + 1);
             }
