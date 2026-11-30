@@ -35,7 +35,7 @@ class LoginAndRedirect extends Controller
     {
         $url = (string) $request->getVar('BackURL');
         $hash = (string) $request->getVar('hash');
-        $testvalue = (string) ProvideTestUser::get_user_name_from_cache();
+        $testvalue = ProvideTestUser::get_user_name_from_cache();
         // only redirect to this site
         if ($url === '' || ! Director::is_site_url($url)) {
             throw new RuntimeException('Invalid BackURL.');
@@ -75,13 +75,10 @@ class LoginAndRedirect extends Controller
                     $ip . '.
                     Currently set are: ' . implode(', ', $allowedIPs)
             );
-
-            return null;
         }
 
         throw new RuntimeException(
             'Please set SS_ALLOW_SMOKE_TEST in your environment variables to use this service.'
         );
-        return null;
     }
 }

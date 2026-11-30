@@ -42,22 +42,14 @@ abstract class AllLinksProviderBase
     /**
      * url snippets that if found in links should exclude the link altogether.
      * e.g. 'admin/registry'.
-     *
-     * @var array
      */
     private static array $exclude_list = [
         'admin/user-forms',
         'SilverStripe-Reports-ExternalLinks-Reports-BrokenExternalLinksReport',
     ];
 
-    /**
-     * @var int
-     */
     private static int $number_of_examples = 1;
 
-    /**
-     * @var array
-     */
     private static array $custom_links = [
         'sitemap.xml',
         'Security/login',
@@ -67,9 +59,6 @@ abstract class AllLinksProviderBase
         'web-app-manifest',
     ];
 
-    /**
-     * @var array
-     */
     private static array $controller_name_space_filter = [];
 
     public function setNumberOfExamples(int $n): static

@@ -15,8 +15,6 @@ class AllLinksPages extends AllLinksProviderBase
      * Page types (and their subclasses) that are never used as examples.
      * Redirector and virtual pages are not templates, they point somewhere else
      * (and are a 404 if the target is gone).
-     *
-     * @var array
      */
     private static array $classes_to_exclude = [
         RedirectorPage::class,
@@ -26,8 +24,6 @@ class AllLinksPages extends AllLinksProviderBase
     /**
      * Page types (and their subclasses) that are not used as examples on the front-end,
      * because they respond with an error code by design (e.g. a 404 page).
-     *
-     * @var array
      */
     private static array $classes_to_exclude_on_front_end = [
         ErrorPage::class,

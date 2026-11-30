@@ -32,8 +32,6 @@ class CheckAllTemplatesFromCli extends BuildTask
      * Raw session data array. A FRESH Session object is created from this for every
      * Director::test() call so that a logout or form-submission cannot corrupt the
      * shared session state between tests.
-     *
-     * @var array
      */
     private array $sessionData = [];
 
@@ -172,7 +170,7 @@ class CheckAllTemplatesFromCli extends BuildTask
             }
         }
 
-        Security::setCurrentUser(null);
+        Security::setCurrentUser();
 
         $output->writeln('');
         $output->writeln(sprintf(
@@ -394,10 +392,10 @@ class CheckAllTemplatesFromCli extends BuildTask
                 'LastAccessed' => DBDatetime::now()->Rfc2822(),
             ]);
             $loginSession->write();
-            Security::setCurrentUser(null);
+            Security::setCurrentUser();
             return $loginSession;
         } catch (Throwable) {
-            Security::setCurrentUser(null);
+            Security::setCurrentUser();
             return null;
         }
     }

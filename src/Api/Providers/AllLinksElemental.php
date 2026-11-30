@@ -24,15 +24,11 @@ class AllLinksElemental extends AllLinksProviderBase
     /**
      * How many elements of one type we look at to find a page that can be used.
      * Elements can be on unpublished pages, in no page at all, etc...
-     *
-     * @var int
      */
     private static int $candidates_per_element_class = 25;
 
     /**
      * How deep we look for nested elements (elements inside elements).
-     *
-     * @var int
      */
     private static int $max_nesting_depth = 10;
 

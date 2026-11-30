@@ -225,7 +225,7 @@ class CheckAllTemplatesResponseController extends Controller
 
         $content = '';
         if (Director::isDev()) {
-            $content .= '<p><strong>TEST URL:</strong> ' . htmlspecialchars((string) $testURL, ENT_QUOTES) . '</p>';
+            $content .= '<p><strong>TEST URL:</strong> ' . htmlspecialchars($testURL, ENT_QUOTES) . '</p>';
         }
         $content .= '<p><strong>URL:</strong> ' . htmlspecialchars((string) $url, ENT_QUOTES) . '</p>';
         $content .= '<p><strong>Status:</strong> ' . $data['status'] . '</p>';
