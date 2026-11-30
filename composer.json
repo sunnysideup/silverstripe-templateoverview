@@ -29,9 +29,6 @@
     "sebastian/diff": "*",
     "silverstripe/framework": "^6.3.10"
   },
-  "suggest": {
-    "sebastian/diff": "Show diff for html files"
-  },
   "extra": {
     "expose": [
       "client/javascript",
