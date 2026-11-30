@@ -26,7 +26,8 @@
   "require": {
     "silverstripe/cms": "^6.0",
     "guzzlehttp/guzzle": "^6.0 || ^7.0",
-    "sebastian/diff": "*"
+    "sebastian/diff": "*",
+    "silverstripe/framework": "^6.3.10"
   },
   "suggest": {
     "sebastian/diff": "Show diff for html files"
