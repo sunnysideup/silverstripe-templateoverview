@@ -54,6 +54,22 @@ can not be tested on a page. They are listed at the end of the `smoketest-cli` t
  - /admin/templates - list of all page types with examples
  - .admin/templates-elemental - elementals
 
+### Review spreadsheet
+
+Run the CLI-only task on a test environment to create a new CSV:
+
+```sh
+vendor/bin/sake tasks:review-inventory --output=_dev/tmp/review.csv --site-base=https://test.example.org --live-base=https://www.example.org
+```
+
+Create the output directory first. The task will not overwrite a file. Import the UTF-8 CSV into a shared spreadsheet. The **Testing** rows have example URLs, short instructions, status and notes; **Prepare before testing** rows at the bottom need a developer to provide examples, safe URLs or test data before giving them to the tester. Stable IDs help reconcile later exports manually; exports do not retain review progress.
+
+The **CMS editing** section includes one example per concrete DataObject class with a draft-stage record last edited within the preceding three calendar months, including created or automatically changed records. It scans all installed record types, including sensitive and technical records. It checks the single latest record for a page or standard ModelAdmin link; classes with no straightforward link, unknown classes and record families that could not be scanned are listed in preparation. Dynamic or filtered ModelAdmins, nested editing and subsite links need manual review. CMS links are test-environment candidates, not proof of permission or editability; use a test account with appropriate access and disposable content. No live CMS link is guessed from record IDs. Do not copy or share sensitive record content; restrict access to the exported spreadsheet.
+
+Page and element examples use the published version and anonymous permissions. Element links use a stable HTML anchor when known; otherwise the instructions identify the heading, block position and available content. Nested and shared elements are considered. The optional live links are unverified candidates: element anchors are deliberately removed as IDs can differ. The task never contacts live. Examples on subsites and absolute links outside the test base are omitted. Check the selected pages and anchors in the actual test environment before handover. Element ownership traversal uses `AllLinksElemental.max_nesting_depth`; areas without a resolvable owner are flagged as missing. To prevent Elemental's owner-resolution fallback from writing during an export, element classes with custom `canView` logic or unrecognised visibility extensions are flagged for preparation. An extension whose public anonymous visibility check has been verified as read-only can be explicitly listed in `safe_element_visibility_extensions`.
+
+Add site-specific scenarios in `Sunnysideup\TemplateOverview\Api\ReviewInventory.checks`, keyed by a stable identifier. Each entry needs `item` and `instruction`, and can specify `category`, relative `link`, `page_type` or `element_type`. Set `prepare: true` when a developer must set up test data, accounts or safe integrations. `covers_routes` lists exact Director route patterns covered by a check; parameterised patterns still get one preparation row for remaining actions. Other configured routes are grouped into preparation rows; optional `controller_namespaces` adds unresolved project controllers. The task does not assume a controller action is safe to open. Configure `element_anchor_fields` for classes whose custom holder exposes a specific database field as its HTML id; custom holders otherwise use a heading or position instead. Review all candidate URLs and the preparation section; use a safe test environment for submissions and side effects.
+
 
 ### Developer
 
