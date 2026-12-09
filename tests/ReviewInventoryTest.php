@@ -8,13 +8,16 @@ use InvalidArgumentException;
 use DateTimeImmutable;
 use ReflectionMethod;
 use SilverStripe\Dev\SapphireTest;
+use SilverStripe\CMS\Model\SiteTree;
+use SilverStripe\Core\Config\Config;
+use SilverStripe\Versioned\Versioned;
 use Sunnysideup\TemplateOverview\Api\ReviewInventory;
 use Sunnysideup\TemplateOverview\Api\RecentCMSEditInventory;
 use Sunnysideup\TemplateOverview\Tasks\ReviewInventoryTask;
 
 class ReviewInventoryTest extends SapphireTest
 {
-    protected $usesDatabase = false;
+    protected $usesDatabase = true;
 
     public function testBaseUrlValidation(): void
     {
@@ -62,5 +65,44 @@ class ReviewInventoryTest extends SapphireTest
         $unresolved = $row->invoke($inventory, 'element', 'Missing', 'Page element', 'Missing', 'Find one', '', false);
         self::assertSame('Prepare before testing', $unresolved['Section']);
         self::assertSame('Needs preparation', $unresolved['Status']);
+    }
+
+    public function testRestrictedPageChecksUsePublishedCandidates(): void
+    {
+        $inventory = new ReviewInventory();
+        (new \ReflectionProperty(ReviewInventory::class, 'siteBase'))->setValue($inventory, 'https://test.example.org');
+        (new \ReflectionProperty(ReviewInventory::class, 'liveBase'))->setValue($inventory, 'https://live.example.org');
+        Config::modify()->set(ReviewInventory::class, 'checks', [
+            'restricted' => [
+                'item' => 'Restricted', 'instruction' => 'Sign in',
+                'restricted_page_type' => SiteTree::class, 'page_suffix' => 'action/example/',
+            ],
+            'test-only' => ['item' => 'Test only', 'instruction' => 'Check', 'link' => 'admin/', 'test_only' => true],
+        ]);
+        $checks = new ReflectionMethod(ReviewInventory::class, 'checks');
+        $rows = $checks->invoke($inventory);
+        self::assertSame('Prepare before testing', $rows[0]['Section']);
+        self::assertSame('', $rows[0]['Test link']);
+
+        $page = SiteTree::create(['Title' => 'Example', 'URLSegment' => 'example']);
+        $page->write();
+        $page->publishSingle();
+        $rows = Versioned::withVersionedMode(function () use ($checks, $inventory): array {
+            Versioned::set_stage(Versioned::LIVE);
+            return $checks->invoke($inventory);
+        });
+        self::assertSame('Testing', $rows[0]['Section']);
+        self::assertSame('https://test.example.org/example/action/example/', $rows[0]['Test link']);
+        self::assertSame('', $rows[0]['Live comparison (unverified)']);
+        self::assertSame('', $rows[1]['Live comparison (unverified)']);
+
+        Config::modify()->set(ReviewInventory::class, 'checks', [
+            'invalid' => ['item' => 'Invalid', 'instruction' => 'Check', 'restricted_page_type' => SiteTree::class, 'page_suffix' => '../admin'],
+        ]);
+        $this->expectException(InvalidArgumentException::class);
+        Versioned::withVersionedMode(function () use ($checks, $inventory): void {
+            Versioned::set_stage(Versioned::LIVE);
+            $checks->invoke($inventory);
+        });
     }
 }

@@ -70,6 +70,8 @@ Page and element examples use the published version and anonymous permissions. E
 
 Add site-specific scenarios in `Sunnysideup\TemplateOverview\Api\ReviewInventory.checks`, keyed by a stable identifier. Each entry needs `item` and `instruction`, and can specify `category`, relative `link`, `page_type` or `element_type`. Set `prepare: true` when a developer must set up test data, accounts or safe integrations. `covers_routes` lists exact Director route patterns covered by a check; parameterised patterns still get one preparation row for remaining actions. Other configured routes are grouped into preparation rows; optional `controller_namespaces` adds unresolved project controllers. The task does not assume a controller action is safe to open. Configure `element_anchor_fields` for classes whose custom holder exposes a specific database field as its HTML id; custom holders otherwise use a heading or position instead. Review all candidate URLs and the preparation section; use a safe test environment for submissions and side effects.
 
+For checks requiring a login, `restricted_page_type` finds a published page of that exact class without assuming anonymous access. The link is a candidate for an authorised test account, and no live comparison is generated. `page_suffix` optionally appends simple path segments to a page link; configure only actions reviewed as safe for testers. If the page is missing, the check is placed in preparation. The export does not verify access, test data or the action. Set `test_only: true` to omit the live comparison for other checks as well.
+
 
 ### Developer
 

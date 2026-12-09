@@ -369,6 +369,15 @@ class ReviewInventory extends AllLinksElemental
                 $link = $this->elementExamples[$check['element_type']]['link'] ?? '';
             } elseif (isset($check['page_type'])) {
                 $link = $this->pageExamples[$check['page_type']] ?? '';
+            } elseif (isset($check['restricted_page_type'])) {
+                $link = $this->restrictedPageLink((string) $check['restricted_page_type']);
+            }
+            if ($link !== '' && isset($check['page_suffix'])) {
+                $suffix = (string) $check['page_suffix'];
+                if (!preg_match('~^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*/?$~D', $suffix)) {
+                    throw new \InvalidArgumentException('Page suffix must contain only simple path segments.');
+                }
+                $link = rtrim($link, '/') . '/' . $suffix;
             }
             $ready = ($check['prepare'] ?? false) !== true && $this->links($link)[0] !== '';
             $instruction = (string) $check['instruction'];
@@ -379,11 +388,32 @@ class ReviewInventory extends AllLinksElemental
                 $instruction = 'Find a suitable ' . $check['element_type'] . ' example. ' . $instruction;
             } elseif ($link === '' && isset($check['page_type'])) {
                 $instruction = 'Find a suitable ' . $check['page_type'] . ' example. ' . $instruction;
+            } elseif ($link === '' && isset($check['restricted_page_type'])) {
+                $instruction = 'Find a published ' . $check['restricted_page_type'] . ' page. ' . $instruction;
             }
-            $rows[] = $this->row('check', $id, (string) ($check['category'] ?? 'Functionality'),
+            $row = $this->row('check', $id, (string) ($check['category'] ?? 'Functionality'),
                 (string) $check['item'], $instruction, $link, $ready);
+            if (isset($check['restricted_page_type']) || ($check['test_only'] ?? false) === true) {
+                $row['Live comparison (unverified)'] = '';
+            }
+            $rows[] = $row;
         }
         return $rows;
+    }
+
+    /** A restricted link is a candidate for an authorised tester, not a permission check. */
+    private function restrictedPageLink(string $class): string
+    {
+        if (!class_exists($class) || !is_a($class, SiteTree::class, true)) {
+            throw new \InvalidArgumentException('Restricted page type must be a SiteTree class.');
+        }
+        foreach (Versioned::get_by_stage($class, Versioned::LIVE)->filter('ClassName', $class)->sort('ID') as $page) {
+            if (!(int) $page->getField('SubsiteID') && $this->hasCompleteAncestry($page, Versioned::LIVE)
+                && $this->links((string) $page->Link())[0] !== '') {
+                return (string) $page->Link();
+            }
+        }
+        return '';
     }
 
     private function routes(): array
