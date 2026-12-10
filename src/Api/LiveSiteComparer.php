@@ -171,7 +171,11 @@ class LiveSiteComparer
             $differences = array_merge($differences, $this->diffBodies($mySite, $live, $hosts, $path));
         }
 
-        return $this->resultFromDifferences($differences);
+        $result = $this->resultFromDifferences($differences);
+        // "html" pages are compared with each other when we work out what is site-wide
+        $result['pageType'] = str_contains(strtolower((string) $mySite['type']), 'html') ? 'html' : 'other';
+
+        return $result;
     }
 
     /**
@@ -426,7 +430,7 @@ class LiveSiteComparer
             'source' => $source,
             'side' => '',
             'text' => $text,
-            'group' => LiveSiteContentDiffer::group_for($kind, $text),
+            'group' => LiveSiteContentDiffer::group_for($kind, $text, 'chunk', $source),
         ];
     }
 

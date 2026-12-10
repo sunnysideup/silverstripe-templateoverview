@@ -33,7 +33,7 @@ class LiveSiteDifferenceCollector
     private array $grouped = [];
 
     /**
-     * @var array<string, array{status: string, summary: string, keys: array<string>}>
+     * @var array<string, array{status: string, summary: string, keys: array<string>, type: string}>
      */
     private array $pages = [];
 
@@ -60,11 +60,11 @@ class LiveSiteDifferenceCollector
             $this->grouped[$key]['links'][] = $link;
         }
 
-        $this->pages[$link] = ['status' => $result['status'], 'summary' => $result['summary'], 'keys' => $keys];
+        $this->pages[$link] = ['status' => $result['status'], 'summary' => $result['summary'], 'keys' => $keys, 'type' => $result['pageType'] ?? 'other'];
     }
 
     /**
-     * @return array<string, array{status: string, summary: string, keys: array<string>}>
+     * @return array<string, array{status: string, summary: string, keys: array<string>, type: string}>
      */
     public function getPages(): array
     {
@@ -110,10 +110,19 @@ class LiveSiteDifferenceCollector
         return $grouped;
     }
 
+    /**
+     * A difference is compared with the pages of the same type (e.g. HTML pages),
+     * so images, PDFs and sitemaps do not stop a difference on every web page from being site-wide.
+     */
     public function isSiteWide(string $key): bool
     {
-        $compared = $this->getPagesCompared();
-        if ($compared < (int) static::config()->get('site_wide_min_pages') || ! isset($this->grouped[$key])) {
+        if (! isset($this->grouped[$key])) {
+            return false;
+        }
+
+        $type = $this->pages[$this->grouped[$key]['links'][0]]['type'] ?? 'other';
+        $compared = count(array_filter($this->getComparedPages(), static fn (array $page): bool => $page['type'] === $type));
+        if ($compared < (int) static::config()->get('site_wide_min_pages')) {
             return false;
         }
 
@@ -163,7 +172,7 @@ class LiveSiteDifferenceCollector
     }
 
     /**
-     * @return array<string, array{status: string, summary: string, keys: array<string>}>
+     * @return array<string, array{status: string, summary: string, keys: array<string>, type: string}>
      */
     private function getComparedPages(): array
     {

@@ -62,6 +62,26 @@ class LiveSiteReport
 
         $out[] = '';
         $out[] = '2. OTHER DIFFERENCES (on fewer pages)';
+        $rollUp = $this->rollUp();
+        if ($rollUp !== []) {
+            $out[] = '  Roll-up: the same kind of tag with different values (details below and in the HTML report)';
+            foreach (array_slice($rollUp, 0, 15) as $row) {
+                $out[] = sprintf(
+                    '      [%s] %s  %d different values, on %d page(s)',
+                    LiveSiteDifferenceCollector::side_label($row['side']),
+                    $this->shorten($row['shape'], 90),
+                    $row['distinct'],
+                    count($row['links'])
+                );
+            }
+
+            if (count($rollUp) > 15) {
+                $out[] = '      ... and ' . (count($rollUp) - 15) . ' more (see the HTML report)';
+            }
+
+            $out[] = '';
+        }
+
         $out = array_merge($out, $this->textGroups($this->collector->getOtherByGroup(), $maxPerGroup, $width, true));
 
         $out[] = '';
@@ -118,6 +138,7 @@ class LiveSiteReport
             . '<p>On at least ' . round((float) LiveSiteDifferenceCollector::config()->get('site_wide_share') * 100) . '% of the pages. Fix once, fixed everywhere.</p>'
             . $this->htmlGroups($this->collector->getSiteWideByGroup()) . '</section>';
         $html .= '<section><h2>2. Other differences</h2><p>On fewer pages. Open a row to see the pages.</p>'
+            . $this->htmlRollUp()
             . $this->htmlGroups($this->collector->getOtherByGroup()) . '</section>';
         $html .= '<section><h2>3. Pages</h2>' . $this->htmlPages($pages) . '</section>';
 
@@ -170,6 +191,70 @@ class LiveSiteReport
         }
 
         return $out;
+    }
+
+    /**
+     * Differences on the same kind of tag that only differ in their values (e.g. a different
+     * <meta name="created"> on every page) are rolled up into one line.
+     *
+     * @return array<int, array{shape: string, side: string, distinct: int, links: array<string>}>
+     */
+    private function rollUp(): array
+    {
+        $rows = [];
+        foreach ($this->collector->getGrouped() as $key => $difference) {
+            if ($this->collector->isSiteWide($key) || ! str_starts_with($difference['group'], 'HTML <')) {
+                continue;
+            }
+
+            $shape = $this->shape($difference['text']);
+            $id = $shape . '|' . $difference['side'];
+            $rows[$id] ??= ['shape' => $shape, 'side' => $difference['side'], 'distinct' => 0, 'links' => []];
+            ++$rows[$id]['distinct'];
+            $rows[$id]['links'] = array_values(array_unique(array_merge($rows[$id]['links'], $difference['links'])));
+        }
+
+        $rows = array_filter($rows, static fn (array $row): bool => $row['distinct'] >= 2);
+        usort($rows, static fn (array $a, array $b): int => $b['distinct'] <=> $a['distinct']);
+
+        return $rows;
+    }
+
+    /**
+     * The tag without its values, e.g. <meta name="created" content="20260804"> becomes <meta name="created" …>
+     */
+    private function shape(string $text): string
+    {
+        if (! preg_match('#^<([a-z][\w:-]*)\b(.*)>$#is', $text, $m)) {
+            return $text;
+        }
+
+        $shape = '<' . $m[1];
+        foreach (['name', 'property', 'rel', 'http-equiv', 'itemprop', 'type', 'class'] as $attribute) {
+            if (preg_match('#\s' . $attribute . '="([^"]*)"#', $m[2], $value)) {
+                $shape .= ' ' . $attribute . '="' . $value[1] . '"';
+            }
+        }
+
+        return $shape . ' …>';
+    }
+
+    private function htmlRollUp(): string
+    {
+        $rows = $this->rollUp();
+        if ($rows === []) {
+            return '';
+        }
+
+        $html = '<details class="group" open><summary>Roll-up: same kind of tag, different values <span class="count">' . count($rows) . '</span></summary>'
+            . '<table><thead><tr><th>Different values</th><th>Pages</th><th>Where</th><th>Tag</th></tr></thead><tbody>';
+        foreach ($rows as $row) {
+            $html .= '<tr class="diff ' . $this->e($row['side']) . '"><td class="num">' . $row['distinct'] . '</td><td class="num">' . count($row['links']) . '</td>'
+                . '<td>' . $this->e(LiveSiteDifferenceCollector::side_label($row['side'])) . '</td><td><code>' . $this->e($row['shape']) . '</code>'
+                . '<details><summary>pages</summary>' . $this->linkList($row['links']) . '</details></td></tr>';
+        }
+
+        return $html . '</tbody></table></details>';
     }
 
     /**

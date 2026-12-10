@@ -78,13 +78,16 @@ How it works:
    Add more with `LiveSiteContentDiffer.ignore_patterns` (regular expressions), `ignore_attributes` (a trailing * means "starts with")
    and `ignore_tags_containing`.
  - If LIVE refuses access (HTTP 401 / 403, e.g. a firewall rule for /Security) the page is shown as skipped, not as a difference.
+ - A CSS / JS / text file with many differences is reported as one summary line plus a few examples (`LiveSiteContentDiffer.max_differences_per_file`).
+ - "Site-wide" is worked out per page type, so images, PDFs and sitemaps do not count against the share of web pages.
  - A CSS / JS file is only compared if both pages link to it. A file that only one page links to shows up as a different `<link>` / `<script>` tag.
  - Documents are cut into small pieces (HTML: tags and text, CSS: rules, JS: statements) which are compared as a set,
    so a block that has only moved is not reported.
  - A difference that is on many pages (e.g. a changed header) is listed once, with the number of pages and some examples.
    The report has three parts: site-wide differences (on at least `LiveSiteDifferenceCollector.site_wide_share` of the pages, default 90%,
    once at least `site_wide_min_pages` pages were compared), other differences, and the pages (including the ones that are the same).
-   Differences are grouped by what they are, e.g. `HTML <meta>`, `HTML text`, `JS`, `CSS`.
+   Differences are grouped by what they are, e.g. `HTML <meta>`, `HTML text`, `JS inline`, `CSS file`.
+   A roll-up lists the same kind of tag with different values once (e.g. `<meta name="created" …>`: 8 different values on 40 pages).
    Differences in a CSS / JS file are reported once, not for every page that loads it.
  - Requests to LIVE are spaced out (`LiveSiteComparer.delay_ms`, default 1500) and retried slowly
    if LIVE answers 429 or 503 (`max_retries`, `backoff_seconds`). If LIVE still refuses, increase the delay.

@@ -44,6 +44,8 @@ class LiveSiteContentDiffer
         '#(\svalue=["\'])[^"\']*(["\'][^>]*?name=["\']SecurityID["\'])#i',
         // Cloudflare (Rocket Loader) wraps inline event handlers
         '#if \(!window\.__cfRLUnblockHandlers\) return false; #',
+        // CSRF token in JavaScript, e.g. "X-SecurityID": "abc123..."
+        '#(SecurityID["\']?\s*[:=]\s*["\'])[0-9a-f]{16,}#i',
         // CSP nonces
         '#\snonce=["\'][^"\']*["\']#i',
     ];
@@ -64,9 +66,20 @@ class LiveSiteContentDiffer
     private static array $ignore_tags_containing = ['/cdn-cgi/', 'static.cloudflareinsights.com'];
 
     /**
-     * Maximum number of differences returned for one document.
+     * Maximum number of differences returned for the HTML of one page.
      */
-    private static int $max_differences_per_document = 25;
+    private static int $max_differences_per_page = 500;
+
+    /**
+     * Maximum number of differences returned for inline scripts / styles of one page.
+     */
+    private static int $max_differences_inline = 50;
+
+    /**
+     * A CSS / JS / text file with more differences than this is reported as one summary
+     * ("120 differences: 60 only on MYSITE, 60 only on LIVE") plus this many examples.
+     */
+    private static int $max_differences_per_file = 10;
 
     /**
      * Longest piece of a difference we show (the rest is cut off).
@@ -93,7 +106,9 @@ class LiveSiteContentDiffer
             $this->htmlChunks($mySiteHtml),
             $this->htmlChunks($liveHtml),
             'html',
-            'page'
+            'page',
+            (int) static::config()->get('max_differences_per_page'),
+            false
         );
 
         foreach (['js', 'css'] as $kind) {
@@ -103,7 +118,9 @@ class LiveSiteContentDiffer
                     $mySiteInline[$kind] ?? [],
                     $liveInline[$kind] ?? [],
                     $kind,
-                    'inline'
+                    'inline',
+                    (int) static::config()->get('max_differences_inline'),
+                    false
                 )
             );
         }
@@ -128,7 +145,9 @@ class LiveSiteContentDiffer
             $this->codeChunks($mySite, $kind),
             $this->codeChunks($live, $kind),
             $kind,
-            $source
+            $source,
+            (int) static::config()->get('max_differences_per_file'),
+            true
         );
     }
 
@@ -152,7 +171,7 @@ class LiveSiteContentDiffer
             return $lines;
         };
 
-        return $this->diffChunks($chunks($mySite), $chunks($live), 'text', $source);
+        return $this->diffChunks($chunks($mySite), $chunks($live), 'text', $source, (int) static::config()->get('max_differences_per_file'), true);
     }
 
     /**
@@ -182,33 +201,54 @@ class LiveSiteContentDiffer
     /**
      * @param array<string> $mySite
      * @param array<string> $live
+     * @param int           $max       how many differences to return
+     * @param bool          $summarise for files: if there are more than $max, start with one line that sums them up
      *
      * @return array<int, array<string, string>>
      */
-    protected function diffChunks(array $mySite, array $live, string $kind, string $source): array
+    protected function diffChunks(array $mySite, array $live, string $kind, string $source, int $max, bool $summarise): array
     {
         $mySiteCounts = array_count_values($mySite);
         $liveCounts = array_count_values($live);
         $found = [];
+        $totals = [self::SIDE_MYSITE => 0, self::SIDE_LIVE => 0];
         foreach ($mySiteCounts as $chunk => $count) {
             if ($count > ($liveCounts[$chunk] ?? 0)) {
                 $found[] = [self::SIDE_MYSITE, (string) $chunk];
+                ++$totals[self::SIDE_MYSITE];
             }
         }
 
         foreach ($liveCounts as $chunk => $count) {
             if ($count > ($mySiteCounts[$chunk] ?? 0)) {
                 $found[] = [self::SIDE_LIVE, (string) $chunk];
+                ++$totals[self::SIDE_LIVE];
             }
         }
 
-        $max = (int) static::config()->get('max_differences_per_document');
         $maxLength = (int) static::config()->get('max_difference_length');
         $differences = [];
+        if ($summarise && count($found) > $max) {
+            $differences[] = $this->makeDifference(
+                $kind,
+                $source,
+                '',
+                sprintf(
+                    'File is different: %d differences (%d only on MYSITE, %d only on LIVE), first %d shown below',
+                    count($found),
+                    $totals[self::SIDE_MYSITE],
+                    $totals[self::SIDE_LIVE],
+                    $max
+                ),
+                'summary'
+            );
+        }
+
         foreach ($found as [$side, $chunk]) {
-            if (count($differences) >= $max) {
-                $more = count($found) - count($differences);
-                $differences[] = $this->makeDifference($kind, $source, $side, '… and ' . $more . ' more differences', 'more');
+            if (count($differences) >= $max + ($summarise && count($found) > $max ? 1 : 0)) {
+                if (! $summarise) {
+                    $differences[] = $this->makeDifference($kind, $source, $side, '… and ' . (count($found) - $max) . ' more differences', 'more');
+                }
 
                 break;
             }
@@ -237,21 +277,23 @@ class LiveSiteContentDiffer
             'source' => $source,
             'side' => $side,
             'text' => $text,
-            'group' => self::group_for($kind, $text, $type),
+            'group' => self::group_for($kind, $text, $type, $source),
         ];
     }
 
     /**
      * What sort of difference is this? Used to group them in reports, e.g. "HTML <meta>".
      */
-    public static function group_for(string $kind, string $text, string $type = 'chunk'): string
+    public static function group_for(string $kind, string $text, string $type = 'chunk', string $source = 'page'): string
     {
-        return match ($kind) {
-            'html' => $type === 'chunk' && preg_match('#^<([a-z][\w:-]*)#', $text, $m) ? 'HTML <' . $m[1] . '>' : 'HTML text',
-            'js' => 'JS',
-            'css' => 'CSS',
-            'status' => 'Status / redirect / file',
-            default => 'Other text',
+        $isFile = ! in_array($source, ['page', 'inline'], true);
+
+        return match (true) {
+            $kind === 'html' => $type === 'chunk' && preg_match('#^<([a-z][\w:-]*)#', $text, $m) ? 'HTML <' . $m[1] . '>' : 'HTML text',
+            $kind === 'js' => $isFile ? 'JS file' : 'JS inline',
+            $kind === 'css' => $isFile ? 'CSS file' : 'CSS inline',
+            $kind === 'status' => 'Status / redirect / file',
+            default => 'Text file',
         };
     }
 
@@ -445,7 +487,7 @@ class LiveSiteContentDiffer
      */
     protected function codeChunks(string $code, string $kind, bool $splitOnCommas = false): array
     {
-        $code = $this->applyIgnorePatterns($code);
+        $code = $this->applyIgnorePatterns(ltrim($code, "\xEF\xBB\xBF"));
         if ($kind === 'js') {
             // "\u0026" is "&" in a JS string
             $code = str_ireplace(['\\u0026', '\\u003c', '\\u003e'], ['&', '<', '>'], $code);
