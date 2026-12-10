@@ -38,30 +38,38 @@ class LiveSiteReport
     }
 
     /**
-     * @param int $maxPerGroup how many differences to show for each group (the rest is in the HTML report)
+     * @param int  $maxPerGroup how many differences to show for each group (the rest is in the HTML report)
+     * @param bool $ansi        add bold / colour for terminals
      */
-    public function toText(int $maxPerGroup = 8, int $width = 160, string $reportPath = ''): string
+    public function toText(int $maxPerGroup = 8, int $width = 160, string $reportPath = '', bool $ansi = false): string
     {
         $counts = $this->collector->getStatusCounts();
         $pages = $this->collector->getPages();
+        $heading = static fn (string $text): array => [
+            '',
+            $ansi ? "\033[1m" . $text . "\033[0m" : $text,
+            str_repeat('-', max(72, mb_strlen($text))),
+        ];
+
         $out = [];
-        $out[] = 'LIVE COMPARISON';
-        $out[] = 'MYSITE: ' . $this->mySiteUrl . ', LIVE: ' . $this->liveUrl;
+        $out[] = $ansi ? "\033[1mComparison with the live site\033[0m" : 'Comparison with the live site';
+        $out[] = '  MYSITE: ' . $this->mySiteUrl . ' · LIVE: ' . $this->liveUrl;
         $out[] = sprintf(
-            '%d page(s): %d same, %d different, %d skipped, %d could not be compared.',
+            '  %d page(s) · %d same · %d different · %d skipped · %d could not be compared',
             count($pages),
             $counts['same'],
             $counts['different'],
             $counts['skipped'],
             $counts['error']
         );
+        if ($reportPath !== '') {
+            $out[] = '  full report (open in a browser): ' . $reportPath;
+        }
 
-        $out[] = '';
-        $out[] = '1. SITE-WIDE DIFFERENCES (on at least ' . round((float) LiveSiteDifferenceCollector::config()->get('site_wide_share') * 100) . '% of the pages)';
+        $out = array_merge($out, $heading('1. Site-wide differences (on at least ' . round((float) LiveSiteDifferenceCollector::config()->get('site_wide_share') * 100) . '% of the pages)'));
         $out = array_merge($out, $this->textGroups($this->collector->getSiteWideByGroup(), $maxPerGroup, $width, false));
 
-        $out[] = '';
-        $out[] = '2. OTHER DIFFERENCES (on fewer pages)';
+        $out = array_merge($out, $heading('2. Other differences (on fewer pages)'));
         $rollUp = $this->rollUp();
         if ($rollUp !== []) {
             $out[] = '  Roll-up: the same kind of tag with different values (details below and in the HTML report)';
@@ -84,10 +92,8 @@ class LiveSiteReport
 
         $out = array_merge($out, $this->textGroups($this->collector->getOtherByGroup(), $maxPerGroup, $width, true));
 
-        $out[] = '';
-        $out[] = '3. PAGES';
-        $same = array_keys(array_filter($pages, static fn (array $p): bool => $p['status'] === 'same'));
-        $out[] = '  Same as live (' . count($same) . '): ' . ($same === [] ? '-' : implode(', ', $same));
+        $out = array_merge($out, $heading('3. Pages'));
+        $out[] = sprintf('  %d page(s) the same as live (see the table above)', $counts['same']);
         foreach (['skipped', 'error'] as $status) {
             foreach ($pages as $link => $page) {
                 if ($page['status'] === $status) {
@@ -110,10 +116,8 @@ class LiveSiteReport
             }
         }
 
-        if ($reportPath !== '') {
-            $out[] = '';
-            $out[] = 'Full report (open in a browser): ' . $reportPath;
-        }
+        $out[] = '';
+        $out[] = str_repeat('-', 72);
 
         return implode("\n", $out);
     }
