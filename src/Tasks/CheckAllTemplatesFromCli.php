@@ -17,9 +17,14 @@ use SilverStripe\ORM\FieldType\DBDatetime;
 use SilverStripe\Security\Member;
 use SilverStripe\Security\Permission;
 use SilverStripe\Security\Security;
+use Override;
 use Sunnysideup\TemplateOverview\Api\AllLinks;
+use Sunnysideup\TemplateOverview\Api\LiveSiteComparer;
+use Sunnysideup\TemplateOverview\Api\LiveSiteDifferenceCollector;
+use Sunnysideup\TemplateOverview\Api\LiveSiteReport;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 
 class CheckAllTemplatesFromCli extends BuildTask
 {
@@ -47,6 +52,19 @@ class CheckAllTemplatesFromCli extends BuildTask
     protected string $title = 'CLI ONLY SMOKETEST: Check URLs for errors';
 
     protected static string $description = 'Run this task from the command line to check for HTTP response errors. Requires dev mode and SS_ALLOW_SMOKE_TEST=true (same security gates as the browser smoketest). 404s are always skipped. ErrorPage URLs (e.g. /404/ and /500/) are skipped regardless of their response code. Redirects are followed (up to 5 hops). All other non-200 responses are treated as failures. Exits with a non-zero code if any failure is found.';
+
+    #[Override]
+    public function getOptions(): array
+    {
+        return array_merge(
+            parent::getOptions(),
+            [
+                new InputOption('limit', 'l', InputOption::VALUE_OPTIONAL, 'Limit number of examples'),
+                new InputOption('comparelive', 'c', InputOption::VALUE_NONE, 'Also compare the public HTML / CSS / JS of every front-end page with the live site (see LiveSiteComparer)'),
+                new InputOption('report', 'r', InputOption::VALUE_OPTIONAL, 'Where to save the HTML report of the live comparison (default: see LiveSiteReport.report_path)'),
+            ]
+        );
+    }
 
     protected function execute(InputInterface $input, PolyOutput $output): int
     {
@@ -105,7 +123,27 @@ class CheckAllTemplatesFromCli extends BuildTask
             $output->writeln('');
         }
 
+        $comparer = null;
+        $collector = null;
+        if ($input->hasOption('comparelive') && $input->getOption('comparelive')) {
+            $comparer = Injector::inst()->get(LiveSiteComparer::class);
+            $problem = $comparer->getProblem();
+            if ($problem !== '') {
+                $output->writeln('[FAIL] ' . $problem);
+                return Command::FAILURE;
+            }
+
+            $collector = LiveSiteDifferenceCollector::create();
+            $output->writeln('Comparing with live site: ' . LiveSiteComparer::get_live_base_url() . ' (this site: ' . LiveSiteComparer::get_my_site_base_url() . ')');
+            $output->writeln('');
+        }
+
         $obj = Injector::inst()->get(AllLinks::class);
+        $limit = $input->hasOption('limit') ? $input->getOption('limit') : null;
+        if ($limit !== null) {
+            $obj->setNumberOfExamples((int) $limit);
+        }
+
         $allLinks = $obj->getAllLinks();
 
         $errors  = [];
@@ -124,6 +162,8 @@ class CheckAllTemplatesFromCli extends BuildTask
                 $skipped[] = $link;
             } elseif ($result !== null) {
                 $errors[] = $result;
+            } elseif ($comparer !== null) {
+                $this->compareWithLive($comparer, $collector, $link, $output);
             }
         }
 
@@ -172,6 +212,10 @@ class CheckAllTemplatesFromCli extends BuildTask
 
         Security::setCurrentUser();
 
+        if ($collector !== null) {
+            $this->outputLiveDifferences($collector, $output, $input->hasOption('report') ? (string) $input->getOption('report') : '');
+        }
+
         $output->writeln('');
         $output->writeln(sprintf(
             'Checked %d URL(s): %d passed, %d skipped (404, ErrorPage, or CMS auth), %d failed.',
@@ -194,6 +238,39 @@ class CheckAllTemplatesFromCli extends BuildTask
         $output->writeln('No unexpected errors found.');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Compares one public page with the live site. Only a short line is shown here,
+     * the differences are reported together at the end.
+     */
+    protected function compareWithLive(LiveSiteComparer $comparer, LiveSiteDifferenceCollector $collector, string $link, PolyOutput $output): void
+    {
+        $result = $comparer->compareLink($link);
+        $collector->add($link, $result);
+        $label = match ($result['status']) {
+            'same' => '[SAME]',
+            'different' => '[DIFF]',
+            'skipped' => '[SKIP]',
+            default => '[LIVE ERROR]',
+        };
+        $output->writeln('       ' . $label . ' ' . $result['summary']);
+    }
+
+    /**
+     * One report at the end: site-wide differences first, then the others, then the pages.
+     * Also saved as an HTML file you can filter.
+     */
+    protected function outputLiveDifferences(LiveSiteDifferenceCollector $collector, PolyOutput $output, string $reportPath): void
+    {
+        $report = LiveSiteReport::create($collector, LiveSiteComparer::get_my_site_base_url(), LiveSiteComparer::get_live_base_url());
+        $path = $reportPath !== '' ? $reportPath : LiveSiteReport::default_report_path();
+        $saved = $report->save($path);
+        $output->writeln('');
+        $output->writeln($report->toText(8, 160, $saved ? $path : ''));
+        if (! $saved) {
+            $output->writeln('[FAIL] Could not save the HTML report to ' . $path);
+        }
     }
 
     /**

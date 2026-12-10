@@ -15,6 +15,7 @@ use SilverStripe\Security\Permission;
 use SilverStripe\Core\Manifest\ModuleResourceLoader;
 use SilverStripe\View\SSViewer;
 use Sunnysideup\TemplateOverview\Api\AllLinks;
+use Sunnysideup\TemplateOverview\Api\LiveSiteComparer;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -38,6 +39,8 @@ class CheckAllTemplates extends BuildTask
                 new InputOption('nobackend', 'b', InputOption::VALUE_NONE, 'Exclude backend links'),
                 new InputOption('htmllist', 't', InputOption::VALUE_NONE, 'Render HTML list output'),
                 new InputOption('sitemaperrors', 's', InputOption::VALUE_NONE, 'Show sitemap errors'),
+                new InputOption('comparelive', 'c', InputOption::VALUE_NONE, 'Command line only: also compare the public HTML / CSS / JS of every front-end page with the live site'),
+                new InputOption('report', 'r', InputOption::VALUE_OPTIONAL, 'Command line only: where to save the HTML report of the live comparison'),
             ]
         );
     }
@@ -134,6 +137,9 @@ class CheckAllTemplates extends BuildTask
                     'JSURL' => $loader->resolveURL('sunnysideup/templateoverview:client/javascript/checkalltemplates.js'),
                     'AbsoluteBaseURLMinusSlash' => $this->baseURL(),
                     'HasEnvironmentVariable' => ((bool) Environment::getEnv('SS_ALLOW_SMOKE_TEST')),
+                    'LiveURL' => LiveSiteComparer::get_live_base_url(),
+                    'MySiteURL' => LiveSiteComparer::get_my_site_base_url(),
+                    'LiveCompareProblem' => LiveSiteComparer::singleton()->getProblem(),
                 ]
             )
         );

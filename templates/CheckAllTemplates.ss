@@ -21,6 +21,8 @@
             <a href="/dev/tasks/smoketest/?sitemaperrors=1" target="_blank">site map errors</a>.
             <br />
             (GET variable options are: limit, nofrontend, nobackend, htmllist, sitemaperrors)
+            <br />
+            (Command line: add <code>--comparelive</code> to compare with the live site, see the README)
         </p>
         <p>
             There is also a list of <a href="/admin/templates">templates</a> available.
@@ -32,6 +34,17 @@
     <% if $HasEnvironmentVariable %><button class="start btn prevent-default">Start</button><% else %>
         <span style="color: red">You must set the <strong>SS_ALLOW_SMOKE_TEST</strong> environment variable to <strong>TRUE</strong> to run the tests below!</span>
     <% end_if %>
+    <p class="live-compare">
+        <% if $LiveCompareProblem %>
+            <span>Live comparison not available: $LiveCompareProblem</span>
+        <% else %>
+            <label>
+                <input type="checkbox" id="CompareLive">
+                Also compare the HTML / CSS / JS of public (front-end) pages of this site ($MySiteURL) with the live site ($LiveURL).
+                Slow on purpose: requests to the live site are spaced out.
+            </label>
+        <% end_if %>
+    </p>
     <p class="stats">
         <strong>Total Tests:</strong> <span id="NumberOfTests">0</span>,
         <strong>Tests Done:</strong> <span id="NumberOfTestsDone">0</span>,
@@ -49,6 +62,7 @@
                 <th class="clickable" onclick="SmokeTester.sortTable('.response-time', this)">Response&nbsp;time</th>
                 <th class="clickable" onclick="SmokeTester.sortTable('.content', this)">Response</th>
                 <th class="clickable" onclick="SmokeTester.sortTable('.w3-check', this)">>W3&nbsp;check</th>
+                <th class="clickable live-compare-column" onclick="SmokeTester.sortTable('.live-check', this)">Matches&nbsp;live</th>
             </tr>
         </thead>
         <tbody>
@@ -65,10 +79,28 @@
                     <td class="response-time"></td>
                     <td class="content"></td>
                     <td class="w3-check"></td>
+                    <td class="live-check live-compare-column"></td>
                 </tr>
             <% end_loop %>
         </tbody>
     </table>
+
+    <div id="LiveDifferences" class="live-differences" hidden>
+        <h2>Differences with the live site</h2>
+        <p id="LiveDifferencesStats"></p>
+        <p>Each difference is listed once, even if it is on many pages. Whitespace, comments, host names, CSRF tokens, nonces and cache-busters are ignored.</p>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Pages</th>
+                    <th>Group</th>
+                    <th>Difference</th>
+                    <th>Found on</th>
+                </tr>
+            </thead>
+            <tbody id="LiveDifferencesList"></tbody>
+        </table>
+    </div>
 
     <h2>Want to add more tests?</h2>
     <p>

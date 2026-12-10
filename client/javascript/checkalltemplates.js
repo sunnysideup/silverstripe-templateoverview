@@ -19,11 +19,24 @@ const SmokeTester = {
 
   stop: true,
 
+  liveCheckbox: document.getElementById('CompareLive'),
+
+  liveDifferences: new Map(),
+
+  livePagesCompared: 0,
+
+  livePagesDifferent: 0,
+
   startButton: document.querySelector('.start'),
 
   init: function () {
     document.getElementById('NumberOfTests').textContent =
       SmokeTester.list.length
+    if (SmokeTester.liveCheckbox) {
+      SmokeTester.liveCheckbox.addEventListener('change', function () {
+        document.body.classList.toggle('compare-live', this.checked)
+      })
+    }
     SmokeTester.startButton.addEventListener('click', function () {
       console.log('start')
       if (SmokeTester.stop === true) {
@@ -167,6 +180,9 @@ const SmokeTester = {
           unique: new Date().getTime(),
           ajax: 1
         }
+        if (SmokeTester.shouldCompareLive(linkItem)) {
+          data.comparelive = 1
+        }
         console.log('Data object constructed:', data)
       }
 
@@ -201,6 +217,13 @@ const SmokeTester = {
             tableRow.querySelector('td.w3-check').textContent =
               jsonData.w3Content
             tableRow.querySelector('td.content').textContent = jsonData.content
+            if (jsonData.liveCompare) {
+              SmokeTester.addLiveResult(
+                tableRow,
+                linkItem.dataset.link,
+                jsonData.liveCompare
+              )
+            }
 
             if (jsonData.responseTime) {
               const bgColour = SmokeTester.getResponseColor(
@@ -273,6 +296,84 @@ const SmokeTester = {
     } else {
       console.log('checkURL stopped as SmokeTester.stop is true')
     }
+  },
+
+  /**
+   * Only public front-end pages are compared with the live site, and only if the box is ticked.
+   * @param {HTMLElement} linkItem table row
+   * @returns {boolean}
+   */
+  shouldCompareLive: function (linkItem) {
+    return (
+      SmokeTester.liveCheckbox !== null &&
+      SmokeTester.liveCheckbox.checked &&
+      linkItem.dataset.isCmsLink !== '1'
+    )
+  },
+
+  /**
+   * Shows the result in the table row and adds the differences to the list that
+   * lists every difference once, however many pages it is on.
+   * @param {HTMLElement} tableRow
+   * @param {string} link
+   * @param {{status: string, summary: string, differences: Array}} result
+   */
+  addLiveResult: function (tableRow, link, result) {
+    const cell = tableRow.querySelector('td.live-check')
+    cell.textContent = result.summary
+    cell.classList.add('live-' + result.status)
+    if (result.status === 'error' || result.status === 'skipped') {
+      return
+    }
+    SmokeTester.livePagesCompared++
+    if (result.differences.length > 0) {
+      SmokeTester.livePagesDifferent++
+    }
+    result.differences.forEach(difference => {
+      if (!SmokeTester.liveDifferences.has(difference.key)) {
+        difference.links = []
+        SmokeTester.liveDifferences.set(difference.key, difference)
+      }
+      SmokeTester.liveDifferences.get(difference.key).links.push(link)
+    })
+    SmokeTester.renderLiveDifferences()
+  },
+
+  renderLiveDifferences: function () {
+    document.getElementById('LiveDifferences').hidden = false
+    document.getElementById('LiveDifferencesStats').textContent =
+      SmokeTester.livePagesCompared +
+      ' page(s) compared, ' +
+      SmokeTester.livePagesDifferent +
+      ' with differences, ' +
+      SmokeTester.liveDifferences.size +
+      ' different difference(s).'
+    const sideLabels = { mysite: 'only on MYSITE: ', live: 'only on LIVE: ' }
+    const rows = Array.from(SmokeTester.liveDifferences.values()).sort(
+      (a, b) => b.links.length - a.links.length
+    )
+    const tbody = document.getElementById('LiveDifferencesList')
+    tbody.textContent = ''
+    rows.forEach(difference => {
+      const tr = document.createElement('tr')
+      const all =
+        difference.links.length === SmokeTester.livePagesCompared &&
+        difference.links.length > 1
+      const cells = [
+        all ? 'ALL (' + difference.links.length + ')' : difference.links.length,
+        difference.group || difference.kind.toUpperCase(),
+        (difference.source !== 'page' ? difference.source + ': ' : '') +
+          (sideLabels[difference.side] || '') +
+          difference.text,
+        difference.links.slice(0, 3).join(', ')
+      ]
+      cells.forEach(text => {
+        const td = document.createElement('td')
+        td.textContent = text
+        tr.appendChild(td)
+      })
+      tbody.appendChild(tr)
+    })
   },
 
   setComplete: function () {

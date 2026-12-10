@@ -141,3 +141,25 @@ aside {
   border-radius: 10px;
   margin-bottom: 10px;
 }
+
+.live-compare-column {
+  display: none;
+}
+
+.compare-live .live-compare-column {
+  display: table-cell;
+}
+
+.table td.live-check.live-same {
+  color: #155724;
+}
+
+.table td.live-check.live-different,
+.table td.live-check.live-error {
+  color: #721c24;
+  font-weight: bold;
+}
+
+.live-differences td {
+  word-break: break-word;
+}

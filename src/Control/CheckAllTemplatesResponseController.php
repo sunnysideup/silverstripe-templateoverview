@@ -13,6 +13,7 @@ use SilverStripe\Core\Config\Config;
 use SilverStripe\Core\Convert;
 use SilverStripe\Core\Injector\Injector;
 use Sunnysideup\TemplateOverview\Api\AllLinks;
+use Sunnysideup\TemplateOverview\Api\LiveSiteComparer;
 use Sunnysideup\TemplateOverview\Api\Providers\ProvideTestUser;
 use Sunnysideup\TemplateOverview\Api\W3cValidateApi;
 
@@ -71,12 +72,45 @@ class CheckAllTemplatesResponseController extends Controller
         // 1. actually test a URL and return the data
         if ($testURL) {
             $content = $this->testOneInner($testURL, $isCMSLink);
+            $liveCompare = null;
+            // optional extra, public front-end pages only (see LiveSiteComparer)
+            if ($request->getVar('comparelive') && ! $isCMSLink && ! AllLinks::is_admin_link($testURL)) {
+                $liveCompare = LiveSiteComparer::singleton()->compareLink($testURL);
+            }
+
+            if ($liveCompare !== null && Director::is_ajax()) {
+                $data = json_decode($content, true);
+                if (is_array($data)) {
+                    $data['liveCompare'] = $liveCompare;
+                    $content = json_encode($data);
+                }
+            }
+
             echo $content;
+            if ($liveCompare !== null && ! Director::is_ajax()) {
+                echo $this->liveCompareHtml($liveCompare);
+            }
+
             $this->doComparison($testURL, $isCMSLink);
             return;
         }
 
         user_error('no test url provided.');
+    }
+
+    /**
+     * @param array{status: string, summary: string, differences: array<int, array<string, string>>} $liveCompare
+     */
+    protected function liveCompareHtml(array $liveCompare): string
+    {
+        $html = '<h2>Compared with live: ' . Convert::raw2xml($liveCompare['summary']) . '</h2><ul>';
+        foreach ($liveCompare['differences'] as $difference) {
+            $html .= '<li>[' . Convert::raw2xml(strtoupper($difference['kind'])) . '] '
+                . Convert::raw2xml($difference['source'] !== 'page' ? $difference['source'] . ': ' : '')
+                . Convert::raw2xml($difference['text']) . '</li>';
+        }
+
+        return $html . '</ul>';
     }
 
     public function testOneInner($testURL, $isCMSLink): string

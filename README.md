@@ -49,6 +49,47 @@ The number of pages per element type is the same as the number of examples
 Element types that are in use, but are not on any published page (e.g. orphaned elements)
 can not be tested on a page. They are listed at the end of the `smoketest-cli` task.
 
+### Compare with the live site (optional)
+
+The smoketest can also check that the public HTML, CSS and JS of this site (MYSITE) match another site (LIVE).
+Update the local database and assets from live first, then run the smoketest with the comparison switched on.
+It is off by default.
+
+Set in `.env` (dev mode only):
+
+ - `SS_TEMPLATE_OVERVIEW_LIVE_URL_REVIEW="https://www.example.com"` - the site to review against (required).
+ - `SS_TEMPLATE_OVERVIEW_MYSITE_OVERRIDE_URL="https://mysite.test"` - the site being reviewed. Optional, defaults to the current site.
+ - `SS_TEMPLATE_OVERVIEW_REVIEW_DELAY_MS=1500` - minimum time between two requests to LIVE. Optional, see below.
+
+Run it:
+
+ - Browser: tick the "compare with the live site" box on `/dev/tasks/smoketest`, then press Start. A "Matches live" column is added.
+ - Command line: `vendor/bin/sake tasks:smoketest --comparelive --nobackend --limit=1` (or `tasks:smoketest-cli --comparelive`).
+   Differences do not change the exit code. Every page prints one short line; the differences are reported together at the end,
+   and saved as an HTML report you can filter (default `_dev/tmp/live-comparison-report.html`, or `--report=path`, or `LiveSiteReport.report_path`).
+
+How it works:
+
+ - Only public front-end pages are compared (no login, on both sites). Back-end links are never compared.
+ - HTML, inline scripts / styles and the linked CSS and JS files of our own sites are compared. Third party files are not.
+ - Ignored: white space, HTML comments, the host names of both sites, `SecurityID` tokens, nonces, cache-busters (`?m=123`),
+   the order of attributes and classes, `async` vs `async=""`, default script / style types, HTML entities and JSON / JS escaping,
+   JSON-LD key order and Cloudflare changes (script type prefixes, rocket loader, `data-cf-*`, scrambled email addresses, which are decoded).
+   Add more with `LiveSiteContentDiffer.ignore_patterns` (regular expressions), `ignore_attributes` (a trailing * means "starts with")
+   and `ignore_tags_containing`.
+ - If LIVE refuses access (HTTP 401 / 403, e.g. a firewall rule for /Security) the page is shown as skipped, not as a difference.
+ - A CSS / JS file is only compared if both pages link to it. A file that only one page links to shows up as a different `<link>` / `<script>` tag.
+ - Documents are cut into small pieces (HTML: tags and text, CSS: rules, JS: statements) which are compared as a set,
+   so a block that has only moved is not reported.
+ - A difference that is on many pages (e.g. a changed header) is listed once, with the number of pages and some examples.
+   The report has three parts: site-wide differences (on at least `LiveSiteDifferenceCollector.site_wide_share` of the pages, default 90%,
+   once at least `site_wide_min_pages` pages were compared), other differences, and the pages (including the ones that are the same).
+   Differences are grouped by what they are, e.g. `HTML <meta>`, `HTML text`, `JS`, `CSS`.
+   Differences in a CSS / JS file are reported once, not for every page that loads it.
+ - Requests to LIVE are spaced out (`LiveSiteComparer.delay_ms`, default 1500) and retried slowly
+   if LIVE answers 429 or 503 (`max_retries`, `backoff_seconds`). If LIVE still refuses, increase the delay.
+   CSS / JS comparison results are remembered for `asset_cache_seconds` (default 600), so after changing a file wait or flush.
+
 ### Other useful links
 
  - /admin/templates - list of all page types with examples

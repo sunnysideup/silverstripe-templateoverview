@@ -19,3 +19,27 @@ Sunnysideup\TemplateOverview\Api\Providers\AllLinksPages:
 # Elemental: how many elements of one type we look at to find a page that can be used.
 Sunnysideup\TemplateOverview\Api\Providers\AllLinksElemental:
   candidates_per_element_class: 25
+
+---
+Name: templateoverview_live_comparison_app
+---
+# Optional comparison with the live site, see README. Environment variables:
+# SS_TEMPLATE_OVERVIEW_LIVE_URL_REVIEW, SS_TEMPLATE_OVERVIEW_MYSITE_OVERRIDE_URL, SS_TEMPLATE_OVERVIEW_REVIEW_DELAY_MS
+Sunnysideup\TemplateOverview\Api\LiveSiteComparer:
+  delay_ms: 1500
+  max_retries: 2
+  backoff_seconds: 10
+  asset_cache_seconds: 600
+  verify_ssl: true
+
+# Extra regular expressions: whatever they match is ignored when comparing
+Sunnysideup\TemplateOverview\Api\LiveSiteContentDiffer:
+  ignore_patterns:
+    - '#\sdata-build-id="[^"]*"#i'
+
+Sunnysideup\TemplateOverview\Api\LiveSiteDifferenceCollector:
+  site_wide_share: 0.9
+  site_wide_min_pages: 3
+
+Sunnysideup\TemplateOverview\Api\LiveSiteReport:
+  report_path: _dev/tmp/live-comparison-report.html
