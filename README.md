@@ -67,18 +67,24 @@ Run it:
  - Command line: `vendor/bin/sake tasks:smoketest --comparelive --nobackend --limit=1` (or `tasks:smoketest-cli --comparelive`).
    Differences do not change the exit code. Every page prints one short line; the differences are reported together at the end,
    and saved as an HTML report you can filter (default `_dev/tmp/live-comparison-report.html`, or `--report=path`, or `LiveSiteReport.report_path`).
+   The report is HTML: use a `.html` file name and open it in a browser.
+   The bottom of the output also shows the number of pages that differ, the report, a side-by-side link and the command for the test plan (see below).
+   Add `--analyse` to also get a short summary of the differences from an LLM (runs `sake-llm-opencode` with `docs/en/live-comparison-analysis-prompt.txt`;
+   it takes a minute, costs a little, and sends the list of differences, which is public page content, to the LLM provider, so it is off by default).
 
 How it works:
 
  - Only public front-end pages are compared (no login, on both sites). Back-end links are never compared.
  - HTML, inline scripts / styles and the linked CSS and JS files of our own sites are compared. Third party files are not.
- - Ignored: white space, HTML comments, the host names of both sites, `SecurityID` tokens, nonces, cache-busters (`?m=123`),
+ - Ignored: white space, HTML comments, the host names of both sites (also URL-encoded, e.g. in share links), `SecurityID` tokens, nonces, cache-busters (`?m=123`),
    the order of attributes and classes, `async` vs `async=""`, default script / style types, HTML entities and JSON / JS escaping,
    JSON-LD key order and Cloudflare changes (script type prefixes, rocket loader, `data-cf-*`, scrambled email addresses, which are decoded).
    Add more with `LiveSiteContentDiffer.ignore_patterns` (regular expressions), `ignore_attributes` (a trailing * means "starts with")
    and `ignore_tags_containing`.
  - If LIVE refuses access (HTTP 401 / 403, e.g. a firewall rule for /Security) the page is shown as skipped, not as a difference.
- - A CSS / JS / text file with many differences is reported as one summary line plus a few examples (`LiveSiteContentDiffer.max_differences_per_file`).
+ - A CSS / JS file that is different is reported as one line ("File is different: N differences"), without examples, because compiled
+   files differ everywhere after a rebuild. Want examples? Set `LiveSiteContentDiffer.max_differences_per_code_file`.
+   A text file (JSON, XML, ...) with many differences is reported as one summary line plus a few examples (`max_differences_per_file`).
  - "Site-wide" is worked out per page type, so images, PDFs and sitemaps do not count against the share of web pages.
  - A CSS / JS file is only compared if both pages link to it. A file that only one page links to shows up as a different `<link>` / `<script>` tag.
  - Documents are cut into small pieces (HTML: tags and text, CSS: rules, JS: statements) which are compared as a set,
@@ -89,16 +95,25 @@ How it works:
    Differences are grouped by what they are, e.g. `HTML <meta>`, `HTML text`, `JS inline`, `CSS file`.
    A roll-up lists the same kind of tag with different values once (e.g. `<meta name="created" …>`: 8 different values on 40 pages).
    Differences in a CSS / JS file are reported once, not for every page that loads it.
+   The pages table only counts the differences per page: every difference is listed once, in part 1 or 2, with its pages.
  - Requests to LIVE are spaced out (`LiveSiteComparer.delay_ms`, default 1500) and retried slowly
    if LIVE answers 429 or 503 (`max_retries`, `backoff_seconds`). If LIVE still refuses, increase the delay.
    CSS / JS comparison results are remembered for `asset_cache_seconds` (default 600), so after changing a file wait or flush.
+
+### Side by side with live
+
+`/admin/templateoverviewsidebyside/?link=/some/page` (admins, dev mode only) shows the page on this site and on the live site in two frames.
+Every page in the HTML report, and every front-end row of the browser smoketest (when the live comparison is available), has a small &#8646; link to it.
+If the live site stays blank it refuses to be framed (`X-Frame-Options` / `frame-ancestors`): use the "open" links above the frames.
 
 ### Other useful links
 
  - /admin/templates - list of all page types with examples
  - .admin/templates-elemental - elementals
 
-### Review spreadsheet
+### Review spreadsheet (test plan)
+
+The smoketest page and the bottom of the command line output remind you of this task and show the command, filled in with the site and live urls.
 
 Run the CLI-only task on a test environment to create a new CSV:
 

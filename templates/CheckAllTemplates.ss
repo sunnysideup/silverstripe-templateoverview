@@ -28,6 +28,9 @@
             There is also a list of <a href="/admin/templates">templates</a> available.
         </p>
         <p>
+            Test plan (CSV for manual testers): the <a href="/dev/tasks">review-inventory task</a> is command line only. Run <code>$TestPlanCommand</code>
+        </p>
+        <p>
             If you really want test without caution, you can <a href="/dev/tasks/write-all-data-objects">write all dataobjects</a> to the database.
         </p>
     </aside>
@@ -73,7 +76,7 @@
                     <a href="{$Up.AbsoluteBaseURLMinusSlash}/admin/templateoverviewsmoketestresponse/testone/?test={$Link.XML}&amp;iscmslink={$IsCMSLink}" target='_blank'><% if $IsCMSLink %>✎<% else %>🌐<% end_if %></a>
                     </td>
                     <td class="link">
-                        <a href="{$Up.AbsoluteBaseURLMinusSlash}$Link" target="_blank">$Link</a>
+                        <a href="{$Up.AbsoluteBaseURLMinusSlash}$Link" target="_blank">$Link</a><% if $SideBySide %> <a href="$SideBySide" target="_blank" title="Side by side with the live site">&#8646;</a><% end_if %>
                     </td>
                     <td class="http-response"></td>
                     <td class="response-time"></td>

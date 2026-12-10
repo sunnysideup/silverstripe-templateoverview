@@ -54,6 +54,35 @@ class LiveSiteContentDifferTest extends SapphireTest
         $this->assertCount(2, $collector->getGrouped()[0]['links']);
     }
 
+    public function testIgnoresUrlEncodedHosts(): void
+    {
+        $mySite = '<a href="https://www.facebook.com/sharer/sharer.php?u=http%3A%2F%2Fmy.test%2Fabout">Share</a>';
+        $live = '<a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Flive.test%2Fabout">Share</a>';
+        $this->assertSame([], LiveSiteContentDiffer::singleton()->diffHtml($mySite, $live, self::HOSTS));
+
+        $different = '<a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Flive.test%2Fother">Share</a>';
+        $this->assertCount(2, LiveSiteContentDiffer::singleton()->diffHtml($mySite, $different, self::HOSTS));
+    }
+
+    public function testDifferentCodeFileIsReportedAsOneLineWithoutExamples(): void
+    {
+        $differences = LiveSiteContentDiffer::singleton()->diffCode(
+            "a{margin:0}\nb{color:red}",
+            "a{margin:1px}\nb{color:blue}",
+            'css',
+            '/dist/main.css'
+        );
+
+        $this->assertCount(1, $differences);
+        $this->assertStringStartsWith('File is different: 4 differences', $differences[0]['text']);
+        $this->assertStringNotContainsString('shown below', $differences[0]['text']);
+    }
+
+    public function testSameCodeFileHasNoDifferences(): void
+    {
+        $this->assertSame([], LiveSiteContentDiffer::singleton()->diffCode('a{margin:0}', 'a{margin:0}', 'css', '/dist/main.css'));
+    }
+
     public function testCssIsComparedPerRule(): void
     {
         $differences = LiveSiteContentDiffer::singleton()->diffCode(

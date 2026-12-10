@@ -9,6 +9,7 @@ use SilverStripe\Control\Director;
 use SilverStripe\Core\Injector\Injector;
 use SilverStripe\Dev\BuildTask;
 use SilverStripe\PolyExecution\PolyOutput;
+use Sunnysideup\TemplateOverview\Api\LiveSiteComparer;
 use Sunnysideup\TemplateOverview\Api\ReviewInventory;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -24,6 +25,17 @@ class ReviewInventoryTask extends BuildTask
     protected static string $description = 'Export a read-only review inventory as CSV. CLI only; never overwrites an existing file.';
 
     private static bool $can_run_in_browser = false;
+
+    /**
+     * The command that creates the test plan (CSV), ready to copy. The task is CLI only, so this is how we remind people it exists.
+     */
+    public static function example_command(): string
+    {
+        $live = LiveSiteComparer::get_live_base_url();
+
+        return 'vendor/bin/sake tasks:review-inventory --output=_dev/tmp/test-plan.csv --site-base=' . LiveSiteComparer::get_my_site_base_url()
+            . ($live !== '' ? ' --live-base=' . $live : '');
+    }
 
     public function getOptions(): array
     {

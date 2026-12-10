@@ -16,6 +16,7 @@ use SilverStripe\Core\Manifest\ModuleResourceLoader;
 use SilverStripe\View\SSViewer;
 use Sunnysideup\TemplateOverview\Api\AllLinks;
 use Sunnysideup\TemplateOverview\Api\LiveSiteComparer;
+use Sunnysideup\TemplateOverview\Control\SideBySideController;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -40,6 +41,7 @@ class CheckAllTemplates extends BuildTask
                 new InputOption('htmllist', 't', InputOption::VALUE_NONE, 'Render HTML list output'),
                 new InputOption('sitemaperrors', 's', InputOption::VALUE_NONE, 'Show sitemap errors'),
                 new InputOption('comparelive', 'c', InputOption::VALUE_NONE, 'Command line only: also compare the public HTML / CSS / JS of every front-end page with the live site'),
+                new InputOption('analyse', 'a', InputOption::VALUE_NONE, 'Command line only, with --comparelive: ask an LLM (via sake-llm-opencode) to summarise the differences'),
                 new InputOption('report', 'r', InputOption::VALUE_OPTIONAL, 'Command line only: where to save the HTML report of the live comparison'),
             ]
         );
@@ -95,6 +97,7 @@ class CheckAllTemplates extends BuildTask
     protected function defaultOutput(array $allLinks, PolyOutput $output)
     {
         $count = 0;
+        $hasSideBySide = LiveSiteComparer::singleton()->getProblem() === '';
         $sections = ['allNonCMSLinks', 'allCMSLinks'];
         $links = ArrayList::create();
 
@@ -106,6 +109,7 @@ class CheckAllTemplates extends BuildTask
                     'IsCMSLink' => $isCMSLink,
                     'Link' => $link,
                     'ItemCount' => $count,
+                    'SideBySide' => $hasSideBySide && ! $isCMSLink ? SideBySideController::link_for((string) $link) : '',
                 ]));
             }
         }
@@ -139,6 +143,7 @@ class CheckAllTemplates extends BuildTask
                     'HasEnvironmentVariable' => ((bool) Environment::getEnv('SS_ALLOW_SMOKE_TEST')),
                     'LiveURL' => LiveSiteComparer::get_live_base_url(),
                     'MySiteURL' => LiveSiteComparer::get_my_site_base_url(),
+                    'TestPlanCommand' => ReviewInventoryTask::example_command(),
                     'LiveCompareProblem' => LiveSiteComparer::singleton()->getProblem(),
                 ]
             )

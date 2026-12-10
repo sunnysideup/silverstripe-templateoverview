@@ -84,6 +84,17 @@ class LiveSiteDifferenceCollector
         return count(array_filter($this->getComparedPages(), static fn (array $page): bool => $page['keys'] !== []));
     }
 
+    public function getFirstDifferentPage(): string
+    {
+        foreach ($this->pages as $link => $page) {
+            if ($page['status'] === 'different') {
+                return $link;
+            }
+        }
+
+        return '';
+    }
+
     /**
      * @return array<string, int> status => number of pages
      */

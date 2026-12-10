@@ -82,6 +82,12 @@ class LiveSiteContentDiffer
     private static int $max_differences_per_file = 10;
 
     /**
+     * How many examples to show for a different CSS / JS file. 0 (default) means: only say that the file is
+     * different. Compiled files differ on every character after a rebuild, so examples are noise.
+     */
+    private static int $max_differences_per_code_file = 0;
+
+    /**
      * Longest piece of a difference we show (the rest is cut off).
      */
     private static int $max_difference_length = 300;
@@ -146,7 +152,7 @@ class LiveSiteContentDiffer
             $this->codeChunks($live, $kind),
             $kind,
             $source,
-            (int) static::config()->get('max_differences_per_file'),
+            (int) static::config()->get('max_differences_per_code_file'),
             true
         );
     }
@@ -175,8 +181,8 @@ class LiveSiteContentDiffer
     }
 
     /**
-     * Replaces the host names of both sites (http, https, protocol relative
-     * and JSON-escaped) with a placeholder so they do not show up as a difference.
+     * Replaces the host names of both sites (http, https, protocol relative,
+     * JSON-escaped and URL-encoded, e.g. in share links) with a placeholder so they do not show up as a difference.
      *
      * @param array<string> $hosts e.g. ['https://www.example.com', 'http://example.local']
      */
@@ -189,7 +195,7 @@ class LiveSiteContentDiffer
             }
 
             $content = (string) preg_replace(
-                '#(?:https?:)?(?:\\\\?/){2}' . preg_quote($host, '#') . '(?::\d+)?#i',
+                '#(?:https?(?::|%3A))?(?:\\\\?/|%2F){2}' . preg_quote($host, '#') . '(?::\d+)?#i',
                 '{BASE}',
                 $content
             );
@@ -234,12 +240,11 @@ class LiveSiteContentDiffer
                 $source,
                 '',
                 sprintf(
-                    'File is different: %d differences (%d only on MYSITE, %d only on LIVE), first %d shown below',
+                    'File is different: %d differences (%d only on MYSITE, %d only on LIVE)',
                     count($found),
                     $totals[self::SIDE_MYSITE],
-                    $totals[self::SIDE_LIVE],
-                    $max
-                ),
+                    $totals[self::SIDE_LIVE]
+                ) . ($max > 0 ? sprintf(', first %d shown below', $max) : ''),
                 'summary'
             );
         }

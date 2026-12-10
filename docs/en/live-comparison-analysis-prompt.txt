@@ -1,0 +1,12 @@
+You are reviewing the result of comparing a development copy of a website (MYSITE) with the live site (LIVE).
+The attached text file lists the differences found in the HTML, inline scripts, CSS and JS, grouped by kind, with the number of pages each difference is on.
+Differences in compiled CSS / JS files are only listed as "File is different": that is normal after a rebuild.
+
+Write a short summary in plain NZ English for a developer who has to decide what to fix before deploying. Maximum 25 lines, bullets, no preamble. Use these headings:
+1. Verdict: one line.
+2. Probably intended: changes that look like new features, a new build or new content. Say what they are and on how many pages.
+3. Probably problems: differences that look like bugs (e.g. content of one page showing on other pages, missing elements, wrong or broken URLs, different titles or metadata). Name the tag or text, the number of pages and the likely cause.
+4. Probably noise: differences that mean nothing.
+
+Use only what is in the file. Mark guesses as "unconfirmed". Do not quote long values.
+Do not run commands. Do not create, change or delete any file, except writing your summary to the output file named below.

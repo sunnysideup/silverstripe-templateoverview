@@ -9,3 +9,4 @@ SilverStripe\Control\Director:
     'admin/templates-elemental//$Action/$ID/$OtherID/$Version': 'Sunnysideup\TemplateOverview\Control\TemplateOverviewForElementalPageController'
     'admin/templateoverviewloginandredirect//$Action/$ID/$OtherID/$Version': 'Sunnysideup\TemplateOverview\Control\LoginAndRedirect'
     'admin/templateoverviewsmoketestresponse//$Action/$ID/$OtherID/$Version': 'Sunnysideup\TemplateOverview\Control\CheckAllTemplatesResponseController'
+    'admin/templateoverviewsidebyside//$Action': 'Sunnysideup\TemplateOverview\Control\SideBySideController'

@@ -22,6 +22,7 @@ use Sunnysideup\TemplateOverview\Api\AllLinks;
 use Sunnysideup\TemplateOverview\Api\LiveSiteComparer;
 use Sunnysideup\TemplateOverview\Api\LiveSiteDifferenceCollector;
 use Sunnysideup\TemplateOverview\Api\LiveSiteReport;
+use Sunnysideup\TemplateOverview\Control\SideBySideController;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -70,6 +71,13 @@ class CheckAllTemplatesFromCli extends BuildTask
 
     private bool $compareLive = false;
 
+    /** @var array<string, string> extra rows at the bottom of the summary, label => text */
+    private array $footerRows = [];
+
+    private ?LiveSiteReport $report = null;
+
+    private string $reportPath = '';
+
     /** @var array<string, float> seconds taken per URL path */
     private array $timings = [];
 
@@ -85,7 +93,8 @@ class CheckAllTemplatesFromCli extends BuildTask
             [
                 new InputOption('limit', 'l', InputOption::VALUE_OPTIONAL, 'Limit number of examples'),
                 new InputOption('comparelive', 'c', InputOption::VALUE_NONE, 'Also compare the public HTML / CSS / JS of every front-end page with the live site (see LiveSiteComparer)'),
-                new InputOption('report', 'r', InputOption::VALUE_OPTIONAL, 'Where to save the HTML report of the live comparison (default: see LiveSiteReport.report_path)'),
+                new InputOption('analyse', 'a', InputOption::VALUE_NONE, 'With --comparelive: ask an LLM (via sake-llm-opencode) to summarise the differences. Slow, costs a little, and sends the list of differences (public page content) to the LLM provider'),
+                new InputOption('report', 'r', InputOption::VALUE_OPTIONAL, 'Where to save the HTML report of the live comparison. Use a .html file name so it opens in a browser (default: see LiveSiteReport.report_path)'),
             ]
         );
     }
@@ -232,7 +241,11 @@ class CheckAllTemplatesFromCli extends BuildTask
             $this->outputLiveDifferences($collector, $output, $input->hasOption('report') ? (string) $input->getOption('report') : '');
         }
 
+        $this->footerRows = $this->buildFooterRows($collector);
         $this->writeSummary($output, $total, count($skipped), $errors);
+        if ($input->hasOption('analyse') && $input->getOption('analyse')) {
+            $this->writeAnalysis($output);
+        }
 
         return count($errors) > 0 ? Command::FAILURE : Command::SUCCESS;
     }
@@ -289,13 +302,13 @@ class CheckAllTemplatesFromCli extends BuildTask
             'URLs' => sprintf('%d checked · %d passed · %d skipped · %d failed', $total, $total - $skipped - $failed, $skipped, $failed),
             'Time' => sprintf('%.1fs total · %.2fs average', $totalTime, $checked > 0 ? $totalTime / $checked : 0),
             'Slowest' => implode(' · ', $slowest),
-        ];
+        ] + $this->footerRows;
 
         $rule = str_repeat('-', max(72, $this->tableWidth));
         $output->writeln('');
         $output->writeln($rule);
         foreach (array_filter($rows, fn (string $value): bool => $value !== '') as $label => $value) {
-            $output->writeln(sprintf(' %-8s %s', $label, $value));
+            $output->writeln(sprintf(' %-9s %s', $label, $value));
         }
         $output->writeln('');
         if ($failed > 0) {
@@ -307,6 +320,90 @@ class CheckAllTemplatesFromCli extends BuildTask
             $output->writeln(' ' . $this->ansi('✓ No errors', '1;32'));
         }
         $output->writeln($rule);
+    }
+
+    /**
+     * What to point people to at the bottom: the live comparison (if it was run), the side-by-side view and the test plan task.
+     *
+     * @return array<string, string>
+     */
+    protected function buildFooterRows(?LiveSiteDifferenceCollector $collector): array
+    {
+        $rows = [];
+        if ($collector !== null) {
+            $counts = $collector->getStatusCounts();
+            $rows['Live'] = sprintf('%d of %d pages differ from live', $counts['different'], $counts['same'] + $counts['different']);
+            if ($this->reportPath !== '') {
+                $rows['Report'] = $this->reportPath;
+            }
+
+            $first = $collector->getFirstDifferentPage();
+            if ($first !== '') {
+                $rows['Compare'] = SideBySideController::link_for($first);
+            }
+        }
+
+        $rows['Test plan'] = ReviewInventoryTask::example_command();
+
+        return $rows;
+    }
+
+    /**
+     * Asks an LLM (through sake-llm-opencode) to summarise the differences and prints the answer.
+     * The answer is written to a file by the agent, so we do not have to pick it out of the log.
+     */
+    protected function writeAnalysis(PolyOutput $output): void
+    {
+        $output->writeln('');
+        if (! $this->report instanceof LiveSiteReport) {
+            $output->writeln('FYI: --analyse needs --comparelive.');
+            return;
+        }
+
+        $binary = trim((string) shell_exec('command -v sake-llm-opencode 2>/dev/null'));
+        if ($binary === '') {
+            $output->writeln('FYI: sake-llm-opencode was not found, so there is no analysis.');
+            return;
+        }
+
+        $tmp = '_dev/tmp';
+        $files = ['input' => $tmp . '/live-comparison-for-analysis.txt', 'prompt' => $tmp . '/live-comparison-analysis-prompt.txt', 'answer' => $tmp . '/live-comparison-analysis.txt'];
+        if (! is_dir(BASE_PATH . '/' . $tmp) && ! @mkdir(BASE_PATH . '/' . $tmp, 0775, true)) {
+            $output->writeln('FYI: could not create ' . $tmp . ', so there is no analysis.');
+            return;
+        }
+
+        $prompt = (string) file_get_contents(dirname(__DIR__, 2) . '/docs/en/live-comparison-analysis-prompt.txt');
+        file_put_contents(BASE_PATH . '/' . $files['input'], $this->report->toText(40, 300));
+        file_put_contents(BASE_PATH . '/' . $files['prompt'], $prompt . "\nOutput file: " . $files['answer'] . "\n");
+        @unlink(BASE_PATH . '/' . $files['answer']);
+
+        $output->writeln('Analysing the differences with an LLM (this takes a minute) ...');
+        $process = proc_open(
+            [$binary, '.', '--files', $files['input'], '--prompt', $files['prompt']],
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]],
+            $pipes,
+            BASE_PATH
+        );
+        $log = '';
+        if (is_resource($process)) {
+            $log = (string) stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            proc_close($process);
+        }
+
+        $answer = is_file(BASE_PATH . '/' . $files['answer']) ? trim((string) file_get_contents(BASE_PATH . '/' . $files['answer'])) : '';
+        if ($answer !== '') {
+            $output->writeln($this->ansi('Analysis (by an LLM, can be wrong)', '1'));
+            $output->writeln($answer);
+        } else {
+            $output->writeln('FYI: no analysis was written. Last lines of the log:');
+            $output->writeln(implode("\n", array_slice(explode("\n", trim($log)), -8)));
+        }
+
+        foreach ($files as $file) {
+            @unlink(BASE_PATH . '/' . $file);
+        }
     }
 
     /**
@@ -354,13 +451,16 @@ class CheckAllTemplatesFromCli extends BuildTask
      */
     protected function outputLiveDifferences(LiveSiteDifferenceCollector $collector, PolyOutput $output, string $reportPath): void
     {
-        $report = LiveSiteReport::create($collector, LiveSiteComparer::get_my_site_base_url(), LiveSiteComparer::get_live_base_url());
+        $report = $this->report = LiveSiteReport::create($collector, LiveSiteComparer::get_my_site_base_url(), LiveSiteComparer::get_live_base_url());
+        $this->reportPath = $reportPath !== '' ? $reportPath : LiveSiteReport::default_report_path();
         $path = $reportPath !== '' ? $reportPath : LiveSiteReport::default_report_path();
         $saved = $report->save($path);
         $output->writeln('');
         $output->writeln($report->toText(8, 160, $saved ? $path : '', $this->isTty));
         if (! $saved) {
             $output->writeln('[FAIL] Could not save the HTML report to ' . $path);
+        } elseif (! str_ends_with(strtolower($path), '.html')) {
+            $output->writeln('FYI: the report is HTML. Use a .html file name (e.g. --report=_dev/tmp/report.html) so it opens in a browser.');
         }
     }
 

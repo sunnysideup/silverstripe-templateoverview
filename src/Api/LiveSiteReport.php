@@ -6,6 +6,7 @@ namespace Sunnysideup\TemplateOverview\Api;
 
 use SilverStripe\Core\Config\Configurable;
 use SilverStripe\Core\Injector\Injectable;
+use Sunnysideup\TemplateOverview\Control\SideBySideController;
 
 /**
  * Turns what a LiveSiteDifferenceCollector has collected into a report:
@@ -128,7 +129,7 @@ class LiveSiteReport
         $pages = $this->collector->getPages();
         $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Comparison with the live site</title>'
             . '<style>' . $this->css() . '</style></head><body>'
-            . '<h1>Comparison with the live site</h1>'
+            . '<h1>Comparison with the live site</h1>' . "\n"
             . '<p>MYSITE: <code>' . $this->e($this->mySiteUrl) . '</code> &mdash; LIVE: <code>' . $this->e($this->liveUrl) . '</code></p>'
             . '<p class="stats"><strong>' . count($pages) . '</strong> pages: '
             . '<span class="ok">' . $counts['same'] . ' same</span>, '
@@ -139,12 +140,13 @@ class LiveSiteReport
             . '<label><input type="checkbox" id="onlyPageSpecific"> hide site-wide differences</label></div>';
 
         $html .= '<section class="sitewide"><h2>1. Site-wide differences</h2>'
-            . '<p>On at least ' . round((float) LiveSiteDifferenceCollector::config()->get('site_wide_share') * 100) . '% of the pages. Fix once, fixed everywhere.</p>'
-            . $this->htmlGroups($this->collector->getSiteWideByGroup()) . '</section>';
-        $html .= '<section><h2>2. Other differences</h2><p>On fewer pages. Open a row to see the pages.</p>'
+            . '<p>On at least ' . round((float) LiveSiteDifferenceCollector::config()->get('site_wide_share') * 100) . '% of the pages. Fix once, fixed everywhere.</p>' . "\n"
+            . $this->htmlGroups($this->collector->getSiteWideByGroup()) . '</section>' . "\n";
+        $html .= '<section><h2>2. Other differences</h2><p>On fewer pages. Open a row to see the pages.</p>' . "\n"
             . $this->htmlRollUp()
-            . $this->htmlGroups($this->collector->getOtherByGroup()) . '</section>';
-        $html .= '<section><h2>3. Pages</h2>' . $this->htmlPages($pages) . '</section>';
+            . $this->htmlGroups($this->collector->getOtherByGroup()) . '</section>' . "\n";
+        $html .= '<section><h2>3. Pages</h2><p>Every difference is listed once in part 1 or 2, with its pages. Here you only see how many each page has.</p>' . "\n"
+            . $this->htmlPages($pages) . '</section>' . "\n";
 
         return $html . '<script>' . $this->js() . '</script></body></html>';
     }
@@ -273,17 +275,17 @@ class LiveSiteReport
         $html = '';
         foreach ($groups as $group => $differences) {
             $html .= '<details class="group" open><summary>' . $this->e($group) . ' <span class="count">' . count($differences) . '</span></summary>'
-                . '<table><thead><tr><th>Pages</th><th>Where</th><th>Difference</th></tr></thead><tbody>';
+                . '<table><thead><tr><th>Pages</th><th>Where</th><th>Difference</th></tr></thead><tbody>' . "\n";
             foreach ($differences as $difference) {
                 $links = $difference['links'];
                 $side = LiveSiteDifferenceCollector::side_label($difference['side']);
                 $html .= '<tr class="diff ' . $this->e($difference['side']) . '"><td class="num">' . count($links) . '</td>'
                     . '<td>' . $this->e(($side !== '' ? $side : 'differs') . ($difference['source'] !== 'page' ? ' (' . $difference['source'] . ')' : '')) . '</td>'
                     . '<td><code>' . $this->e($difference['text']) . '</code>'
-                    . '<details><summary>' . count($links) . ' page' . (count($links) === 1 ? '' : 's') . '</summary>' . $this->linkList($links) . '</details></td></tr>';
+                    . '<details><summary>' . count($links) . ' page' . (count($links) === 1 ? '' : 's') . '</summary>' . $this->linkList($links) . '</details></td></tr>' . "\n";
             }
 
-            $html .= '</tbody></table></details>';
+            $html .= '</tbody></table></details>' . "\n";
         }
 
         return $html;
@@ -297,20 +299,13 @@ class LiveSiteReport
         $order = ['different' => 0, 'error' => 1, 'skipped' => 2, 'same' => 3];
         uksort($pages, fn (string $a, string $b): int => [$order[$pages[$a]['status']] ?? 9, -count($this->collector->getPageSpecificKeys($a)), $a]
             <=> [$order[$pages[$b]['status']] ?? 9, -count($this->collector->getPageSpecificKeys($b)), $b]);
-        $grouped = $this->collector->getGrouped();
-        $html = '<table class="pages"><thead><tr><th>Page</th><th>Result</th><th>All differences</th><th>Not site-wide</th></tr></thead><tbody>';
+        // The differences themselves are listed once, in parts 1 and 2: here we only count them.
+        $html = '<table class="pages"><thead><tr><th>Page</th><th>Result</th><th>Differences</th><th>Not site-wide</th></tr></thead><tbody>' . "\n";
         foreach ($pages as $link => $page) {
-            $specific = $this->collector->getPageSpecificKeys($link);
-            $detail = '';
-            foreach ($specific as $key) {
-                $side = LiveSiteDifferenceCollector::side_label($grouped[$key]['side']);
-                $detail .= '<li><em>' . $this->e($grouped[$key]['group']) . '</em> ' . ($side !== '' ? '[' . $this->e($side) . '] ' : '') . '<code>' . $this->e($grouped[$key]['text']) . '</code></li>';
-            }
-
             $html .= '<tr class="page ' . $this->e($page['status']) . '"><td>' . $this->pageLinks($link) . '</td>'
                 . '<td>' . $this->e($page['status'] === 'same' ? 'same' : $page['summary']) . '</td>'
                 . '<td class="num">' . count($page['keys']) . '</td>'
-                . '<td>' . ($specific === [] ? '<span class="num">0</span>' : '<details><summary>' . count($specific) . '</summary><ul>' . $detail . '</ul></details>') . '</td></tr>';
+                . '<td class="num">' . count($this->collector->getPageSpecificKeys($link)) . '</td></tr>' . "\n";
         }
 
         return $html . '</tbody></table>';
@@ -321,7 +316,7 @@ class LiveSiteReport
      */
     private function linkList(array $links): string
     {
-        return '<ul>' . implode('', array_map(fn (string $link): string => '<li>' . $this->pageLinks($link) . '</li>', $links)) . '</ul>';
+        return '<ul>' . implode("\n", array_map(fn (string $link): string => '<li>' . $this->pageLinks($link) . '</li>', $links)) . '</ul>';
     }
 
     private function pageLinks(string $link): string
@@ -329,7 +324,7 @@ class LiveSiteReport
         $path = '/' . ltrim($link, '/');
 
         return '<a href="' . $this->e($this->mySiteUrl . $path) . '" target="_blank" rel="noopener">' . $this->e($path) . '</a>'
-            . ' <a class="livelink" href="' . $this->e($this->liveUrl . $path) . '" target="_blank" rel="noopener">(live)</a>';
+            . ' <a class="livelink" href="' . $this->e(SideBySideController::link_for($path)) . '" target="_blank" rel="noopener" title="Side by side with the live site">&#8646;</a>';
     }
 
     private function shorten(string $text, int $width): string
