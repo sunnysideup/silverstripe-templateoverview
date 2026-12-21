@@ -12,7 +12,7 @@
     <link rel="stylesheet" type="text/css" href="$CSSURL">
 </head>
 <body>
-    <aside>
+    <aside style="max-width: 40vw">
         <h3>Alternative Views</h3>
         <p>
             <a href="/dev/tasks/smoketest/?htmllist=1" target="_blank">basic list</a>,
